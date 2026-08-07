@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, badge, empty_state %}
+{% block title %}المالية{% endblock %}
+{% block page_title %}المالية{% endblock %}
+{% block content %}
+
+{{ pagetitle('مديونية العملاء والموردين', 'حساب السداد خلال الفترة ونسبة التحصيل أو السداد لكل فترة') }}
+
+<!-- الفلاتر -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4 mb-6">
+    <form method="get" action="/finance" class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الفترة</label>
+            <select name="period_id" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                {% for p in periods %}
+                <option value="{{ p.id }}" {% if period and period.id == p.id %}selected{% endif %}>{{ p.name }} ({{ p.start_date.isoformat() }} ← {{ p.end_date.isoformat() }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-5 py-2 text-sm">عرض</button>
+        {% if has_perm('finance.export') %}
+        <div class="ms-auto flex gap-2">
+            <a href="/finance/export?fmt=xlsx&period_id={{ period.id if period else '' }}" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">تصدير إكسل</a>
+            <a href="/finance/export?fmt=pdf&period_id={{ period.id if period else '' }}" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">تصدير PDF</a>
+        </div>
+        {% endif %}
+    </form>
+</div>
+
+<!-- بطاقات الإجماليات -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    {{ stat_card('مديونية عملاء (نهاية)', total_customer_closing|money(currency)) }}
+    {{ stat_card('نسبة تحصيل العملاء', customer_repay_ratio ~ '%' if customer_repay_ratio is not none else '—', 'السداد / المستحق') }}
+    {{ stat_card('مديونية موردين (نهاية)', total_supplier_closing|money(currency)) }}
+    {{ stat_card('نسبة سداد الموردين', supplier_repay_ratio ~ '%' if supplier_repay_ratio is not none else '—', 'المدفوع / المستحق') }}
+</div>
+
+<div x-data="{ tab: 'customers' }">
+    <!-- شريط التبويبات -->
+    <div class="flex flex-wrap gap-2 mb-5">
+        <button @click="tab = 'customers'" :class="tab === 'customers' ? 'bg-brand-500 text-white' : 'bg-white dark:bg-navy-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-navy-700'" class="rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors">مديونية العملاء</button>
+        <button @click="tab = 'suppliers'" :class="tab === 'suppliers' ? 'bg-brand-500 text-white' : 'bg-white dark:bg-navy-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-navy-700'" class="rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors">مديونية الموردين</button>
+    </div>
+
+    <!-- ============ العملاء ============ -->
+    <section x-show="tab === 'customers'">
+        <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+            {% if period and has_perm('finance.edit') %}
+            <form method="post" action="/finance/customers/save" class="p-4 border-b border-slate-200 dark:border-navy-700 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+                <input type="hidden" name="period_id" value="{{ period.id }}">
+                <input type="hidden" name="debt_id" value="0">
+                <div class="col-span-2 md:col-span-1">
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">العميل</label>
+                    <select name="customer_id" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-2 py-2 text-sm">
+                        <option value="">— اسم حر —</option>
+                        {% for c in customers %}
+                        <option value="{{ c.id }}">{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-span-2 md:col-span-1">
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">اسم حر</label>
+                    <input type="text" name="customer_name" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-2 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">رصيد بداية</label>
+                    <input type="number" step="0.01" name="opening_debt" value="0" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-2 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">مبيعات</label>
+                    <input type="number" step="0.01" name="sales_amount" value="0" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-2 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">رصيد نهاية</label>
+                    <input type="number" step="0.01" name="closing_debt" value="0" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-2 py-2 text-sm">
+                </div>
+                <button type="submit" class="rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 text-sm font-semibold">إضافة</button>
+            </form>
+            {% endif %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                            <th class="px-4 py-3 font-semibold">العميل</th>
+                            <th class="px-4 py-3 font-semibold">رصيد بداية</th>
+                            <th class="px-4 py-3 font-semibold">مبيعات</th>
+                            <th class="px-4 py-3 font-semibold">السداد خلال الفترة</th>
+                            <th class="px-4 py-3 font-semibold">رصيد نهاية</th>
+                            {% if has_perm('finance.edit') %}<th class="px-4 py-3 font-semibold">حذف</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                        {% for r in customer_rows %}
+                        <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                            <td class="px-4 py-3 font-semibold">{{ r.name }}</td>
+                            <td class="px-4 py-3">{{ r.opening|money(currency) }}</td>
+                            <td class="px-4 py-3">{{ r.sales|money(currency) }}</td>
+                            <td class="px-4 py-3 font-semibold {% if r.paid < 0 %}text-red-600 dark:text-red-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">{{ r.paid|money(currency) }}</td>
+                            <td class="px-4 py-3 font-bold">{{ r.closing|money(currency) }}</td>
+                            {% if has_perm('finance.edit') %}
+                            <td class="px-4 py-3">
+                                <form method="post" action="/finance/customers/{{ r.id }}/delete" onsubmit="return confirm('حذف هذا السجل؟')">
+                                    <button class="rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-300 hover:bg-red-100 px-3 py-1.5 text-xs font-semibold">حذف</button>
+                                </form>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6">{{ empty_state('لا توجد سجلات في هذه الفترة', 'اختر فترة أخرى أو أضف سجلاً جديداً') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if customer_rows %}
+                    <tfoot>
+                        <tr class="bg-slate-50 dark:bg-navy-900/50 font-bold text-navy-800 dark:text-white">
+                            <td class="px-4 py-3">الإجمالي</td>
+                            <td class="px-4 py-3">{{ total_customer_opening|money(currency) }}</td>
+                            <td class="px-4 py-3">{{ total_customer_sales|money(currency) }}</td>
+                            <td class="px-4 py-3">{{ total_customer_paid|money(currency) }}</td>
+                            <td class="px-4 py-3">{{ total_customer_closing|money(currency) }}</td>
+                            {% if has_perm('finance.edit') %}<td></td>{% endif %}
+                        </tr>
+                    </tfoot>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============ الموردون ============ -->
+    <section x-show="tab === 'suppliers'" x-cloak>
+        <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+            {% if period and has_perm('finance.edit') %}
+            <form method="post" action="/finance/suppliers/save" class="p-4 border-b border-slate-200 dark:border-navy-700 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+                <input type="hidden" name="period_id" value="{{ period.id }}">
+                <input type="hidden" name="debt_id" value="0">
+                <div class="col-span-2 md:col-span-1">
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">المورد</label>
+                    <select name="supplier_id" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-2 py-2 text-sm">
+                        <option value="">— اسم حر —</option>
+                        {% for s in suppliers %}
+                        <option value="{{ s.id }}">{{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-span-2 md:col-span-1">
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">اسم حر</label>
+                    <input type="text" name="supplier_name" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-2 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">رصيد بداية</label>
+                    <input type="number" step="0.01" name="opening_debt" value="0" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-2 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">مشتريات</label>
+                    <input type="number" step="0.01" name="purchases_amount" value="0" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-2 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">رصيد نهاية</label>
+                    <input type="number" step="0.01" name="closing_debt" value="0" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-2 py-2 text-sm">
+                </div>
+                <button type="submit" class="rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 text-sm font-semibold">إضافة</button>
+            </form>
+            {% endif %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                            <th class="px-4 py-3 font-semibold">المورد</th>
+                            <th class="px-4 py-3 font-semibold">رصيد بداية</th>
+                            <th class="px-4 py-3 font-semibold">مشتريات</th>
+                            <th class="px-4 py-3 font-semibold">المدفوع</th>
+                            <th class="px-4 py-3 font-semibold">نسبة السداد</th>
+                            <th class="px-4 py-3 font-semibold">رصيد نهاية</th>
+                            {% if has_perm('finance.edit') %}<th class="px-4 py-3 font-semibold">حذف</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                        {% for r in supplier_rows %}
+                        <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                            <td class="px-4 py-3 font-semibold">{{ r.name }}</td>
+                            <td class="px-4 py-3">{{ r.opening|money(currency) }}</td>
+                            <td class="px-4 py-3">{{ r.purchases|money(currency) }}</td>
+                            <td class="px-4 py-3 font-semibold {% if r.paid < 0 %}text-red-600 dark:text-red-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">{{ r.paid|money(currency) }}</td>
+                            <td class="px-4 py-3">
+                                {% if r.ratio is not none %}
+                                    {% if r.ratio >= 80 %}{{ badge(r.ratio|round(1) ~ '%', 'green') }}
+                                    {% elif r.ratio >= 50 %}{{ badge(r.ratio|round(1) ~ '%', 'orange') }}
+                                    {% else %}{{ badge(r.ratio|round(1) ~ '%', 'red') }}{% endif %}
+                                {% else %}<span class="text-slate-400">—</span>{% endif %}
+                            </td>
+                            <td class="px-4 py-3 font-bold">{{ r.closing|money(currency) }}</td>
+                            {% if has_perm('finance.edit') %}
+                            <td class="px-4 py-3">
+                                <form method="post" action="/finance/suppliers/{{ r.id }}/delete" onsubmit="return confirm('حذف هذا السجل؟')">
+                                    <button class="rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-300 hover:bg-red-100 px-3 py-1.5 text-xs font-semibold">حذف</button>
+                                </form>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7">{{ empty_state('لا توجد سجلات في هذه الفترة', 'اختر فترة أخرى أو أضف سجلاً جديداً') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if supplier_rows %}
+                    <tfoot>
+                        <tr class="bg-slate-50 dark:bg-navy-900/50 font-bold text-navy-800 dark:text-white">
+                            <td class="px-4 py-3">الإجمالي</td>
+                            <td class="px-4 py-3">{{ total_supplier_opening|money(currency) }}</td>
+                            <td class="px-4 py-3">{{ total_supplier_purchases|money(currency) }}</td>
+                            <td class="px-4 py-3">{{ total_supplier_paid|money(currency) }}</td>
+                            <td class="px-4 py-3">{{ supplier_repay_ratio ~ '%' if supplier_repay_ratio is not none else '—' }}</td>
+                            <td class="px-4 py-3">{{ total_supplier_closing|money(currency) }}</td>
+                            {% if has_perm('finance.edit') %}<td></td>{% endif %}
+                        </tr>
+                    </tfoot>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+
+{% endblock %}

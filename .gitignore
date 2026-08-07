@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# بيئات ومتغيرات سرية
+.env
+
+# بيانات التطبيق المحلية
+restaurant.db
+*.db
+*.db-journal
+
+# حزم الويندوز (PyInstaller)
+build/
+dist/
+*.spec
+tmp/
+
+# IDE
+.idea/
+.vscode/

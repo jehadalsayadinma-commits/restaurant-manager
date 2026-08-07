@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, empty_state, badge %}
+{% block title %}تحليل المصروفات{% endblock %}
+{% block page_title %}تحليل المصروفات{% endblock %}
+{% block content %}
+
+{{ pagetitle('تحليل المصروفات', 'تجميع المصروفات حسب الفئة مع التكرار والنسب — لكشف المصروفات المتكررة الثابتة والموسمية') }}
+
+<!-- اختيار الفترات -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4 mb-6">
+    <form method="get" action="/performance/expenses" class="flex flex-wrap items-end gap-3">
+        <div class="flex-1 min-w-[280px]">
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">اختر الفترات (الكل افتراضياً)</label>
+            <select name="ids" multiple size="6" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                {% for p in periods %}
+                <option value="{{ p.id }}" {% if p in selected %}selected{% endif %}>{{ p.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-5 py-2 text-sm">عرض</button>
+    </form>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    {{ stat_card('إجمالي المصروفات', grand_total|money(currency)) }}
+    {{ stat_card('عدد الفئات', rows|length) }}
+    {{ stat_card('عدد البنود', (rows|sum(attribute='count'))) }}
+    {{ stat_card('فئات متكررة', rows|selectattr('recurring')|list|length) }}
+</div>
+
+{% if rows %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-4">توزيع المصروفات حسب الفئة</h3>
+        <div class="h-72"><canvas id="expenseChart"></canvas></div>
+    </div>
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">تفصيل الفئات</div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                        <th class="px-4 py-3 font-semibold">الفئة</th>
+                        <th class="px-4 py-3 font-semibold">الإجمالي</th>
+                        <th class="px-4 py-3 font-semibold">النسبة</th>
+                        <th class="px-4 py-3 font-semibold">البنود</th>
+                        <th class="px-4 py-3 font-semibold">الفترات</th>
+                        <th class="px-4 py-3 font-semibold">التكرار</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                    {% for r in rows %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                        <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ r.category }}</td>
+                        <td class="px-4 py-3 font-semibold">{{ r.total|money(currency) }}</td>
+                        <td class="px-4 py-3">
+                            <div class="flex items-center gap-2">
+                                <div class="h-1.5 w-16 rounded-full bg-slate-100 dark:bg-navy-700 overflow-hidden">
+                                    <div class="h-full bg-brand-500 rounded-full" style="width: {{ r.pct }}%"></div>
+                                </div>
+                                <span class="text-xs text-slate-500">{{ r.pct|round(1) }}%</span>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3">{{ r.count }}</td>
+                        <td class="px-4 py-3">{{ r.periods_count }}</td>
+                        <td class="px-4 py-3">
+                            {% if r.recurring %}{{ badge('متكرر', 'brand') }}
+                            {% else %}{{ badge('مرة واحدة', 'slate') }}{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- تفاصيل البنود -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">تفاصيل جميع البنود</div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">الفترة</th>
+                    <th class="px-4 py-3 font-semibold">الفئة</th>
+                    <th class="px-4 py-3 font-semibold">الوصف</th>
+                    <th class="px-4 py-3 font-semibold">المبلغ</th>
+                    <th class="px-4 py-3 font-semibold">التاريخ</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for r in rows %}{% for it in r.entries %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-3 text-slate-500 dark:text-slate-400">{{ it.period }}</td>
+                    <td class="px-4 py-3"><span class="inline-flex items-center rounded-full bg-navy-100 dark:bg-navy-700 px-2.5 py-0.5 text-xs font-semibold text-navy-700 dark:text-navy-100">{{ r.category }}</span></td>
+                    <td class="px-4 py-3">{{ it.description or '—' }}</td>
+                    <td class="px-4 py-3 font-semibold">{{ it.amount|money(currency) }}</td>
+                    <td class="px-4 py-3 text-slate-500 dark:text-slate-400">{{ it.date }}</td>
+                </tr>
+                {% endfor %}{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm">
+    {{ empty_state('لا توجد مصروفات في الفترات المحددة', 'أضف مصروفات من صفحة تفاصيل أي فترة') }}
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if rows %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const labels = {{ chart_labels | tojson }};
+    const values = {{ chart_vals | tojson }};
+    const el = document.getElementById('expenseChart');
+    if (el) {
+        new Chart(el, {
+            type: 'doughnut',
+            data: {
+                labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: ['#f97316', '#1a2745', '#ea580c', '#64748b', '#22c55e', '#f59e0b', '#3b82f6', '#ef4444', '#8b5cf6', '#14b8a6'],
+                    borderWidth: 2
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, empty_state %}
+{% block title %}المنتجات والمخزون{% endblock %}
+{% block page_title %}المنتجات والمخزون{% endblock %}
+{% block content %}
+
+{{ pagetitle('نظرة عامة على المخزون', 'المكونات والمنتجات وتكلفة الوصفات وقيمة الجرد الحالية') }}
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    {{ stat_card('المكونات الخام', stats.ingredients) }}
+    {{ stat_card('المنتجات', stats.products) }}
+    {{ stat_card('فترات الجرد', stats.periods) }}
+    {{ stat_card('قيمة المخزون الحالية', stats.stock_value|money(currency)) }}
+</div>
+
+<div class="flex gap-2 mb-6 flex-wrap">
+    <a href="/inventory/ingredients" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2 text-sm">إدارة المكونات</a>
+    <a href="/inventory/products" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2 text-sm">المنتجات والوصفات</a>
+    <a href="/inventory/stock" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-4 py-2 text-sm">فترات الجرد</a>
+    {% if has_perm('inventory.reports') %}
+    <a href="/inventory/consumption" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-4 py-2 text-sm">تحليل استهلاك المخزون</a>
+    {% endif %}
+</div>
+
+<!-- آخر فترة جرد -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden mb-6">
+    <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 flex items-center justify-between">
+        <h3 class="font-bold text-navy-800 dark:text-white">آخر فترة جرد</h3>
+        {% if latest %}<span class="text-xs text-slate-400">{{ latest.start_date }} ← {{ latest.end_date }}</span>{% endif %}
+    </div>
+    {% if latest and consumed_rows %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-2 font-semibold">الصنف</th>
+                    <th class="px-4 py-2 font-semibold">الوحدة</th>
+                    <th class="px-4 py-2 font-semibold">بداية</th>
+                    <th class="px-4 py-2 font-semibold">مشتريات</th>
+                    <th class="px-4 py-2 font-semibold">نهاية</th>
+                    <th class="px-4 py-2 font-semibold">الاستهلاك</th>
+                    <th class="px-4 py-2 font-semibold">قيمة الاستهلاك</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for r in consumed_rows %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-2 font-semibold text-navy-700 dark:text-navy-100">{{ r.name }}</td>
+                    <td class="px-4 py-2">{{ r.unit or '—' }}</td>
+                    <td class="px-4 py-2">{{ r.opening|fmt }}</td>
+                    <td class="px-4 py-2">{{ r.purchases|fmt }}</td>
+                    <td class="px-4 py-2">{{ r.closing|fmt }}</td>
+                    <td class="px-4 py-2 font-semibold">{{ r.consumed|fmt }}</td>
+                    <td class="px-4 py-2">{{ r.consumed_cost|money(currency) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="p-4">{{ empty_state('لا توجد فترة جرد بعد', 'ابدأ بإنشاء فترة جرد جديدة من صفحة فترات الجرد') }}</div>
+    {% endif %}
+</div>
+
+<!-- المنتجات مع تكلفة الوصفة -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">المنتجات وتكلفة الوصفات</div>
+    {% if product_rows %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-2 font-semibold">المنتج</th>
+                    <th class="px-4 py-2 font-semibold">التصنيف</th>
+                    <th class="px-4 py-2 font-semibold">سعر البيع</th>
+                    <th class="px-4 py-2 font-semibold">تكلفة الوصفة</th>
+                    <th class="px-4 py-2 font-semibold">الهامش</th>
+                    <th class="px-4 py-2 font-semibold">نسبة الهامش</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for r in product_rows %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-2 font-semibold text-navy-700 dark:text-navy-100">{{ r.product.name }}</td>
+                    <td class="px-4 py-2">{{ r.product.category or '—' }}</td>
+                    <td class="px-4 py-2">{{ r.product.sell_price|money(currency) }}</td>
+                    <td class="px-4 py-2">{{ r.cost|money(currency) }}</td>
+                    <td class="px-4 py-2 {% if r.margin >= 0 %}text-green-600 dark:text-green-400{% else %}text-red-600 dark:text-red-400{% endif %} font-semibold">{{ r.margin|money(currency) }}</td>
+                    <td class="px-4 py-2">
+                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {% if r.margin_pct >= 30 %}bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300{% elif r.margin_pct >= 0 %}bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300{% else %}bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300{% endif %}">{{ r.margin_pct|fmt(0) }}%</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="p-4">{{ empty_state('لا توجد منتجات', 'أضف المنتجات ووصفاتها من صفحة المنتجات والوصفات') }}</div>
+    {% endif %}
+</div>
+
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, empty_state, badge %}
+{% block title %}مقارنة الطلبات{% endblock %}
+{% block page_title %}مقارنة الطلبات{% endblock %}
+{% block content %}
+
+{{ pagetitle('الطلبات والمصادر', 'أدخل الطلبات من كيتا والنظام وكل المصادر، ثم قارن بينها في التقرير') }}
+
+<div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+    {{ stat_card('عدد الطلبات', totals.count) }}
+    {{ stat_card('إجمالي المبيعات', totals.subtotal|money(currency)) }}
+    {{ stat_card('العمولات', totals.commission|money(currency)) }}
+    {{ stat_card('رسوم التوصيل', totals.delivery|money(currency)) }}
+    {{ stat_card('الصافي', totals.total|money(currency)) }}
+</div>
+
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4 mb-6">
+    <form method="get" action="/orders" class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">من تاريخ</label>
+            <input type="date" name="from_date" value="{{ filters.from }}" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">إلى تاريخ</label>
+            <input type="date" name="to_date" value="{{ filters.to }}" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">المصدر</label>
+            <select name="source_id" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                <option value="0">كل المصادر</option>
+                {% for s in sources %}
+                <option value="{{ s.id }}" {% if filters.source_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-5 py-2 text-sm">عرض</button>
+        <div class="ms-auto flex gap-2">
+            {% if has_perm('orders.compare') %}
+            <a href="/orders/report?from_date={{ filters.from }}&to_date={{ filters.to }}" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2 text-sm">تقرير المقارنة</a>
+            {% endif %}
+            {% if has_perm('orders.edit') %}
+            <a href="/orders/sources" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm">المصادر</a>
+            <a href="/orders/new" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2 text-sm">+ طلب جديد</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        {% if orders %}
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">التاريخ</th>
+                    <th class="px-4 py-3 font-semibold">رقم الطلب</th>
+                    <th class="px-4 py-3 font-semibold">المصدر</th>
+                    <th class="px-4 py-3 font-semibold">العناصر</th>
+                    <th class="px-4 py-3 font-semibold">الإجمالي</th>
+                    <th class="px-4 py-3 font-semibold">العمولة</th>
+                    <th class="px-4 py-3 font-semibold">الصافي</th>
+                    <th class="px-4 py-3 font-semibold">إجراءات</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for o in orders %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{{ o.order_date }}</td>
+                    <td class="px-4 py-3 font-mono text-xs">{{ o.order_number or '—' }}</td>
+                    <td class="px-4 py-3">{{ badge(o.source.name if o.source else '—', 'brand' if (o.source and o.source.is_delivery_app) else 'navy') }}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500 max-w-[220px] truncate">
+                        {% for it in (o.items or [])[:3] %}{{ it.get('name', '') }} ×{{ it.get('qty', 0) }}{% if not loop.last %}، {% endif %}{% endfor %}
+                    </td>
+                    <td class="px-4 py-3 font-semibold">{{ o.subtotal|money(currency) }}</td>
+                    <td class="px-4 py-3 {% if o.commission %}text-amber-600 dark:text-amber-400{% else %}text-slate-300{% endif %}">{{ o.commission|money(currency) }}</td>
+                    <td class="px-4 py-3 font-semibold text-green-600 dark:text-green-400">{{ o.total|money(currency) }}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            {% if has_perm('orders.edit') %}
+                            <a href="/orders/{{ o.id }}/edit" class="text-navy-600 dark:text-navy-300 hover:underline text-xs font-semibold">تعديل</a>
+                            {% endif %}
+                            {% if has_perm('orders.delete') %}
+                            <form method="post" action="/orders/{{ o.id }}/delete" class="inline" onsubmit="return confirm('حذف هذا الطلب؟')">
+                                <button class="text-red-600 dark:text-red-400 hover:underline text-xs font-semibold">حذف</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="p-4">{{ empty_state('لا توجد طلبات في هذه الفترة', 'أضف طلبات من كيتا والنظام لمقارنتها') }}</div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

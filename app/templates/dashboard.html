@@ -1,0 +1,454 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, kpi_card, empty_state %}
+{% block title %}لوحة التحكم{% endblock %}
+{% block page_title %}لوحة التحكم{% endblock %}
+{% block content %}
+
+{% if request.query_params.get('denied') %}
+<div class="rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 px-4 py-3 text-sm text-red-600 dark:text-red-300 mb-6">
+    لا تملك صلاحية الوصول إلى هذه الصفحة
+</div>
+{% endif %}
+
+<!-- شريط الأدوات: النطاق الزمني + التصدير -->
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5 no-print">
+    <div class="flex flex-wrap items-center gap-1 rounded-xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-1">
+        {% for key, label in [('7','7 أيام'),('30','30 يوم'),('90','90 يوم'),('month','هذا الشهر'),('all','الكل')] %}
+        <a href="/?range={{ key }}"
+           class="px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors
+           {% if range_key == key %}bg-brand-500 text-white{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-700{% endif %}">{{ label }}</a>
+        {% endfor %}
+    </div>
+    <div class="flex items-center gap-2">
+        <button onclick="exportPdf()" class="inline-flex items-center gap-2 rounded-xl bg-navy-800 dark:bg-navy-700 text-white px-4 py-2.5 text-sm font-bold hover:bg-navy-700 dark:hover:bg-navy-600 shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+            تصدير PDF
+        </button>
+        <button onclick="exportPng()" class="inline-flex items-center gap-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white px-4 py-2.5 text-sm font-bold shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0 0 22.5 18.75V5.25A2.25 2.25 0 0 0 20.25 3H3.75A2.25 2.25 0 0 0 1.5 5.25v13.5A2.25 2.25 0 0 0 3.75 21Zm10.5-13.5h.008v.008h-.008V7.5Z"/></svg>
+            صورة عالية الدقة
+        </button>
+    </div>
+</div>
+
+<!-- منطقة التقرير (تُلتقط للتصدير) -->
+<div id="report-area" class="space-y-5">
+
+    <!-- ترويسة التقرير -->
+    <div class="rounded-2xl bg-navy-900 text-white shadow-md overflow-hidden">
+        <div class="relative p-6">
+            <div class="absolute inset-0 opacity-20" style="background: radial-gradient(600px 200px at 85% -20%, #f97316 0%, transparent 60%), radial-gradient(500px 180px at 10% 130%, #0ea5e9 0%, transparent 60%)"></div>
+            <div class="relative flex flex-wrap items-end justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="w-14 h-14 rounded-2xl bg-brand-500 flex items-center justify-center text-2xl font-black shadow-lg">{{ (report.company or 'م')[0] }}</div>
+                    <div>
+                        <h2 class="text-xl font-extrabold">{{ report.company or 'مطعمي' }}</h2>
+                        <p class="text-sm text-slate-300">تقرير الأداء الشامل — {{ report.range_label }}</p>
+                    </div>
+                </div>
+                <div class="text-left text-xs text-slate-300">
+                    <p class="font-semibold text-white">الفترة: {{ report.from_label }} ← {{ report.to_label }}</p>
+                    <p class="mt-1">تاريخ الإنشاء: {{ report.generated }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- بطاقات المؤشرات الرئيسية -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+        {% if has_perm('cashier.view') %}
+            {{ kpi_card('مبيعات الكاشير', (cashier_stats.total)|money(currency), 'من ' ~ cashier_stats.entries ~ ' سجل', cashier_stats.trend, 'brand') }}
+        {% endif %}
+        {% if has_perm('orders.view') %}
+            {{ kpi_card('طلبات المقارنة', orders_stats.count, (orders_stats.total)|money(currency) ~ ' إجمالي', orders_stats.trend, 'sky') }}
+            {{ kpi_card('عمولات الطلبات', orders_stats.commission|money(currency), (orders_stats.subtotal)|money(currency) ~ ' صافي مبيعات', None, 'violet') }}
+        {% endif %}
+        {% if has_perm('delivery.view') %}
+            {{ kpi_card('صافي التوصيل', delivery_stats.net|money(currency), delivery_stats.count ~ ' طلب توصيل', delivery_stats.trend, 'emerald') }}
+        {% endif %}
+        {% if has_perm('inventory.view') %}
+            {{ kpi_card('قيمة المخزون', stock_value|money(currency), stock_name, None, 'navy') }}
+        {% endif %}
+    </div>
+
+    <!-- الرسوم البيانية: الصف الأول -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {% if has_perm('orders.view') and orders_daily.labels %}
+        <div class="lg:col-span-2 rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="font-bold text-navy-800 dark:text-white">اتجاه قيمة الطلبات</h3>
+                    <p class="text-xs text-slate-400">{{ report.range_label }}</p>
+                </div>
+                <span class="text-xs font-bold text-slate-400">{{ orders_stats.total|money(currency) }}</span>
+            </div>
+            <div class="h-64"><canvas id="ordersDailyChart"></canvas></div>
+        </div>
+        {% endif %}
+
+        {% if has_perm('orders.view') and orders_chart.labels %}
+        <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="font-bold text-navy-800 dark:text-white">توزيع الطلبات حسب المصدر</h3>
+                    <p class="text-xs text-slate-400">{{ orders_stats.count }} طلب</p>
+                </div>
+            </div>
+            <div class="h-64"><canvas id="ordersChart"></canvas></div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- الرسوم البيانية: الصف الثاني -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {% if has_perm('cashier.view') and cashier_chart.labels %}
+        <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="font-bold text-navy-800 dark:text-white">مبيعات الكاشير</h3>
+                    <p class="text-xs text-slate-400">{{ report.range_label }}</p>
+                </div>
+            </div>
+            <div class="h-56"><canvas id="cashierChart"></canvas></div>
+        </div>
+        {% endif %}
+
+        {% if has_perm('delivery.view') and delivery_chart.labels %}
+        <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="font-bold text-navy-800 dark:text-white">صافي التوصيل</h3>
+                    <p class="text-xs text-slate-400">{{ report.range_label }}</p>
+                </div>
+            </div>
+            <div class="h-56"><canvas id="deliveryChart"></canvas></div>
+        </div>
+        {% endif %}
+
+        {% if has_perm('performance.view') and top_products %}
+        <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="font-bold text-navy-800 dark:text-white">الأكثر مبيعاً</h3>
+                    <p class="text-xs text-slate-400">حسب قيمة المبيعات</p>
+                </div>
+            </div>
+            <div class="h-56"><canvas id="topProductsChart"></canvas></div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- الجداول وبطاقة آخر فترة -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {% if has_perm('orders.view') %}
+        <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 flex items-center justify-between">
+                <h3 class="font-bold text-navy-800 dark:text-white">أحدث الطلبات</h3>
+                <a href="/orders" class="text-brand-600 dark:text-brand-400 text-xs font-semibold">الكل</a>
+            </div>
+            {% if recent_orders %}
+            <table class="w-full text-sm">
+                <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                    {% for r in recent_orders %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-500">{{ r.order.order_date }}</td>
+                        <td class="px-4 py-2.5 font-semibold text-navy-700 dark:text-navy-100">{{ r.order.order_number or '—' }}</td>
+                        <td class="px-4 py-2.5">{{ r.source.name if r.source else '—' }}</td>
+                        <td class="px-4 py-2.5 font-bold">{{ r.order.total|money(currency) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="p-4">{{ empty_state('لا توجد طلبات', 'أدخل بيانات الطلبات') }}</div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if has_perm('delivery.view') %}
+        <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 flex items-center justify-between">
+                <h3 class="font-bold text-navy-800 dark:text-white">أحدث طلبات التوصيل</h3>
+                <a href="/delivery" class="text-brand-600 dark:text-brand-400 text-xs font-semibold">الكل</a>
+            </div>
+            {% if recent_deliv %}
+            <table class="w-full text-sm">
+                <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                    {% for r in recent_deliv %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-500">{{ r.order.order_date }}</td>
+                        <td class="px-4 py-2.5">{{ r.courier.name if r.courier else '—' }}</td>
+                        <td class="px-4 py-2.5 font-bold">{{ r.order.items_total|money(currency) }}</td>
+                        <td class="px-4 py-2.5 {% if r.net >= 0 %}text-green-600 dark:text-green-400{% else %}text-red-600 dark:text-red-400{% endif %} font-semibold">{{ r.net|money(currency) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="p-4">{{ empty_state('لا توجد توصيل', 'أدخل بيانات التوصيل') }}</div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="space-y-4">
+            {% if period_card %}
+            <div class="rounded-2xl bg-gradient-to-br from-brand-500 to-orange-600 text-white shadow-md p-5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm opacity-80">آخر فترة أداء</p>
+                        <p class="text-lg font-extrabold mt-0.5">{{ period_card.name }}</p>
+                    </div>
+                    <span class="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold">نهاية الفترة</span>
+                </div>
+                <div class="grid grid-cols-3 gap-3 mt-5">
+                    <div>
+                        <p class="text-xs opacity-80">المبيعات</p>
+                        <p class="font-extrabold text-sm">{{ period_card.sales|money(currency) }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs opacity-80">الطلبات</p>
+                        <p class="font-extrabold text-sm">{{ period_card.order_count }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs opacity-80">صافي الربح</p>
+                        <p class="font-extrabold text-sm">{{ period_card.net_profit|money(currency) }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if has_perm('cashier.view') and cashier_stats.entries %}
+            <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+                <h3 class="font-bold text-navy-800 dark:text-white mb-3 text-sm">تفاصيل الكاشير</h3>
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between"><span class="text-slate-500">كاش</span><span class="font-bold">{{ cashier_stats.cash|money(currency) }}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">شبكة</span><span class="font-bold">{{ cashier_stats.network|money(currency) }}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">كيتا</span><span class="font-bold">{{ cashier_stats.keta|money(currency) }}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">مرتجعات</span><span class="font-bold text-red-500">{{ cashier_stats.returns|money(currency) }}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">عجز/زيادة</span><span class="font-bold">{{ cashier_stats.shortage|money(currency) }}</span></div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script>
+const CHART_DEFAULTS = {
+    responsive: true,
+    maintainAspectRatio: false,
+    devicePixelRatio: 2,
+    plugins: { legend: { labels: { font: { family: 'Tahoma, Arial, sans-serif' } } } },
+    scales: {
+        x: { grid: { display: false }, ticks: { maxTicksLimit: 8, font: { family: 'Tahoma, Arial, sans-serif' } } },
+        y: { grid: { color: 'rgba(148,163,184,0.15)' }, ticks: { font: { family: 'Tahoma, Arial, sans-serif' } } }
+    }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    const baseOpts = () => JSON.parse(JSON.stringify(CHART_DEFAULTS));
+
+    {% if has_perm('orders.view') and orders_daily.labels %}
+    (() => {
+        const el = document.getElementById('ordersDailyChart');
+        if (!el) return;
+        const ctx = el.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 0, 280);
+        grad.addColorStop(0, 'rgba(14,165,233,0.35)');
+        grad.addColorStop(1, 'rgba(14,165,233,0.02)');
+        new Chart(el, {
+            type: 'line',
+            data: {
+                labels: {{ orders_daily.labels | tojson }},
+                datasets: [{
+                    label: 'قيمة الطلبات',
+                    data: {{ orders_daily.data | tojson }},
+                    borderColor: '#0284c7',
+                    backgroundColor: grad,
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 2.5,
+                    pointRadius: 0,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: '#0284c7'
+                }]
+            },
+            options: Object.assign(baseOpts(), { plugins: { legend: { display: false } } })
+        });
+    })();
+    {% endif %}
+
+    {% if has_perm('orders.view') and orders_chart.labels %}
+    (() => {
+        const el = document.getElementById('ordersChart');
+        if (!el) return;
+        new Chart(el, {
+            type: 'doughnut',
+            data: {
+                labels: {{ orders_chart.labels | tojson }},
+                datasets: [{
+                    data: {{ orders_chart.data | tojson }},
+                    backgroundColor: ['#f97316', '#1a2745', '#22c55e', '#0ea5e9', '#8b5cf6', '#eab308'],
+                    borderWidth: 3,
+                    borderColor: '#ffffff',
+                    hoverOffset: 8
+                }]
+            },
+            options: Object.assign(baseOpts(), {
+                cutout: '62%',
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { family: 'Tahoma, Arial, sans-serif' } } } }
+            })
+        });
+    })();
+    {% endif %}
+
+    {% if has_perm('cashier.view') and cashier_chart.labels %}
+    (() => {
+        const el = document.getElementById('cashierChart');
+        if (!el) return;
+        const ctx = el.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 0, 240);
+        grad.addColorStop(0, 'rgba(249,115,22,0.4)');
+        grad.addColorStop(1, 'rgba(249,115,22,0.02)');
+        new Chart(el, {
+            type: 'line',
+            data: {
+                labels: {{ cashier_chart.labels | tojson }},
+                datasets: [{
+                    label: 'المبيعات',
+                    data: {{ cashier_chart.data | tojson }},
+                    borderColor: '#ea580c',
+                    backgroundColor: grad,
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 2.5,
+                    pointRadius: 0,
+                    pointHoverRadius: 5
+                }]
+            },
+            options: Object.assign(baseOpts(), { plugins: { legend: { display: false } } })
+        });
+    })();
+    {% endif %}
+
+    {% if has_perm('delivery.view') and delivery_chart.labels %}
+    (() => {
+        const el = document.getElementById('deliveryChart');
+        if (!el) return;
+        new Chart(el, {
+            type: 'bar',
+            data: {
+                labels: {{ delivery_chart.labels | tojson }},
+                datasets: [{
+                    label: 'الصافي',
+                    data: {{ delivery_chart.data | tojson }},
+                    backgroundColor: 'rgba(16,185,129,0.75)',
+                    hoverBackgroundColor: '#059669',
+                    borderRadius: 5,
+                    borderSkipped: false,
+                    maxBarThickness: 26
+                }]
+            },
+            options: Object.assign(baseOpts(), { plugins: { legend: { display: false } } })
+        });
+    })();
+    {% endif %}
+
+    {% if has_perm('performance.view') and top_products %}
+    (() => {
+        const el = document.getElementById('topProductsChart');
+        if (!el) return;
+        new Chart(el, {
+            type: 'bar',
+            data: {
+                labels: {{ top_products | map(attribute='name') | list | tojson }},
+                datasets: [{
+                    label: 'قيمة المبيعات',
+                    data: {{ top_products | map(attribute='amount') | list | tojson }},
+                    backgroundColor: ['#f97316', '#1a2745', '#22c55e', '#0ea5e9', '#8b5cf6'],
+                    borderRadius: 5,
+                    borderSkipped: false,
+                    maxBarThickness: 18
+                }]
+            },
+            options: Object.assign(baseOpts(), {
+                indexAxis: 'y',
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { color: 'rgba(148,163,184,0.15)' }, ticks: { font: { family: 'Tahoma, Arial, sans-serif' } } },
+                    y: { grid: { display: false }, ticks: { font: { family: 'Tahoma, Arial, sans-serif' } } }
+                }
+            })
+        });
+    })();
+    {% endif %}
+});
+
+// ---------- التصدير: صورة عالية الدقة / PDF ----------
+async function renderReportCanvas(scale) {
+    const el = document.getElementById('report-area');
+    document.body.classList.add('exporting');
+    try {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        return await html2canvas(el, {
+            scale: scale,
+            useCORS: true,
+            backgroundColor: '#f1f5f9',
+            windowWidth: document.documentElement.scrollWidth
+        });
+    } finally {
+        document.body.classList.remove('exporting');
+    }
+}
+
+function download(dataUrl, filename) {
+    const a = document.createElement('a');
+    a.download = filename;
+    a.href = dataUrl;
+    a.click();
+}
+
+async function exportPng() {
+    const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('صورة عالية الدقة'));
+    if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التصدير...'; }
+    try {
+        const canvas = await renderReportCanvas(3);
+        download(canvas.toDataURL('image/png'), `dashboard-${new Date().toISOString().slice(0, 10)}.png`);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'صورة عالية الدقة'; }
+    }
+}
+
+async function exportPdf() {
+    const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('تصدير PDF'));
+    if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التصدير...'; }
+    try {
+        const canvas = await renderReportCanvas(2);
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        const imgH = canvas.height * pageW / canvas.width;
+        const imgData = canvas.toDataURL('image/jpeg', 0.92);
+        let heightLeft = imgH;
+        let position = 0;
+        pdf.addImage(imgData, 'JPEG', 0, position, pageW, imgH);
+        heightLeft -= pageH;
+        while (heightLeft > 0) {
+            position -= pageH;
+            pdf.addPage();
+            pdf.addImage(imgData, 'JPEG', 0, position, pageW, imgH);
+            heightLeft -= pageH;
+        }
+        pdf.save(`dashboard-${new Date().toISOString().slice(0, 10)}.pdf`);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'تصدير PDF'; }
+    }
+}
+</script>
+{% endblock %}

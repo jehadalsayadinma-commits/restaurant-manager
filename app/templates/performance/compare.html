@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, empty_state, badge %}
+{% block title %}مقارنة الفترات{% endblock %}
+{% block page_title %}مقارنة الفترات{% endblock %}
+{% block content %}
+
+{{ pagetitle('مقارنة الفترات', 'حدد الفترات للمقارنة جنباً إلى جنب — شهر بشهر، ربع بربع، سنة بسنة') }}
+
+<!-- اختيار الفترات -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4 mb-6">
+    <form method="get" action="/performance/compare" class="flex flex-wrap items-end gap-3">
+        <div class="flex-1 min-w-[280px]">
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">اختر الفترات (يمكنك اختيار أكثر من فترة)</label>
+            <select name="ids" multiple size="6" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                {% for p in periods %}
+                <option value="{{ p.id }}" {% if p in selected %}selected{% endif %}>{{ p.name }} ({{ p.start_date }} ← {{ p.end_date }})</option>
+                {% endfor %}
+            </select>
+            <p class="text-xs text-slate-400 mt-1">اضغط Ctrl (أو Cmd) لاختيار أكثر من فترة.</p>
+        </div>
+        <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-5 py-2 text-sm">مقارنة</button>
+    </form>
+</div>
+
+{% if empty %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm">
+    {{ empty_state('لا توجد فترات للمقارنة', 'أنشئ فترتين أو أكثر ثم عُد إلى هنا للمقارنة') }}
+</div>
+{% else %}
+
+<!-- ملخص الفترات -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    {% for p in selected %}
+    {% set sales = p.product_sales|sum(attribute='amount') %}
+    {% set expenses = p.expenses|sum(attribute='amount') %}
+    {{ stat_card(p.name, (sales - expenses)|money(currency), 'مبيعات: ' ~ (sales|money(currency)) ~ ' — مصروفات: ' ~ (expenses|money(currency))) }}
+    {% endfor %}
+</div>
+
+{% if kpi_rows %}
+<!-- جدول المؤشرات -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden mb-6">
+    <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 flex items-center justify-between">
+        <h3 class="font-bold text-navy-800 dark:text-white">مقارنة المؤشرات</h3>
+        {% if has_perm('performance.export') %}
+        <a href="/performance/{{ selected[0].id }}/export?fmt=xlsx" class="text-xs font-semibold text-slate-500 hover:underline">تصدير</a>
+        {% endif %}
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">المؤشر</th>
+                    {% for p in selected %}<th class="px-4 py-3 font-semibold">{{ p.name }}</th>{% endfor %}
+                    {% if selected|length > 1 %}
+                    <th class="px-4 py-3 font-semibold">الفرق (الأخير − الأول)</th>
+                    <th class="px-4 py-3 font-semibold">التغير %</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for r in kpi_rows %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ r.label }}</td>
+                    {% for v in r.vals %}
+                    <td class="px-4 py-3">
+                        {% if v is none %}<span class="text-slate-300 dark:text-slate-600">—</span>
+                        {% elif r.type == 'number' %}{{ v|fmt }}
+                        {% else %}{{ v|money(currency) }}{% endif %}
+                    </td>
+                    {% endfor %}
+                    {% if selected|length > 1 %}
+                    {% set first = r.vals[0] %}
+                    {% set last = r.vals[-1] %}
+                    <td class="px-4 py-3 {% if (last or 0) - (first or 0) < 0 %}text-red-600 dark:text-red-400{% else %}text-green-600 dark:text-green-400{% endif %} font-semibold">
+                        {% if first is not none and last is not none %}{{ ((last - first))|money(currency) }}{% else %}—{% endif %}
+                    </td>
+                    <td class="px-4 py-3 {% if (last or 0) - (first or 0) < 0 %}text-red-600 dark:text-red-400{% else %}text-green-600 dark:text-green-400{% endif %}">
+                        {% if first is not none and last is not none and first != 0 %}{{ (((last - first) / first) * 100)|round(1) }}%
+                        {% elif first is not none and last is not none %}+∞{% else %}—{% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- رسم بياني للمؤشرات -->
+{% if selected|length > 1 %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5 mb-6">
+    <h3 class="font-bold text-navy-800 dark:text-white mb-4">مقارنة المؤشرات المالية</h3>
+    <div class="h-80"><canvas id="kpiChart"></canvas></div>
+</div>
+{% endif %}
+{% endif %}
+
+<!-- مقارنة المصروفات حسب الفئة -->
+{% if expense_rows %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden mb-6">
+    <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">المصروفات حسب الفئة</div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">الفئة</th>
+                    {% for p in selected %}<th class="px-4 py-3 font-semibold">{{ p.name }}</th>{% endfor %}
+                    <th class="px-4 py-3 font-semibold">الإجمالي</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for r in expense_rows %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-3 font-semibold">{{ r.category }}</td>
+                    {% for v in r.vals %}<td class="px-4 py-3">{{ v|money(currency) }}</td>{% endfor %}
+                    <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ r.vals|sum|money(currency) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- أفضل المنتجات مبيعاً -->
+{% if top_products %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">الأكثر مبيعاً</div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                        <th class="px-4 py-3 font-semibold">المنتج</th>
+                        <th class="px-4 py-3 font-semibold">الإجمالي</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                    {% for r in top_products %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                        <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ r.product }}</td>
+                        <td class="px-4 py-3 font-semibold text-green-600 dark:text-green-400">{{ r.total|money(currency) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">الأقل مبيعاً</div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                        <th class="px-4 py-3 font-semibold">المنتج</th>
+                        <th class="px-4 py-3 font-semibold">الإجمالي</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                    {% for r in least_products %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                        <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ r.product }}</td>
+                        <td class="px-4 py-3 font-semibold text-slate-500">{{ r.total|money(currency) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="2" class="px-4 py-8 text-center text-slate-400">أضف أكثر من 10 منتجات لعرض الأقل مبيعاً</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if kpi_rows and selected|length > 1 %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const labels = {{ chart_labels | tojson }};
+    const moneyKpis = {{ kpi_rows | selectattr('type', 'equalto', 'money') | list | map(attribute='label') | list | tojson }};
+    const selectedLabels = {{ chart_labels | tojson }};
+
+    // مؤشرات مالية قليلة (أول 5 مؤشرات مالية) لمخطط واضح
+    const moneyRows = {{ kpi_rows | selectattr('type', 'equalto', 'money') | list | tojson }};
+    const chartKpis = moneyRows.slice(0, 5);
+    const datasets = chartKpis.map((r, i) => ({
+        label: r.label,
+        data: r.vals.map(v => v === null ? 0 : v),
+        backgroundColor: ['#f97316', '#1a2745', '#ea580c', '#64748b', '#22c55e'][i % 5],
+        borderRadius: 6
+    }));
+
+    const el = document.getElementById('kpiChart');
+    if (el) {
+        new Chart(el, {
+            type: 'bar',
+            data: { labels: selectedLabels, datasets },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,82 @@
+{% macro stat_card(title, value, subtitle='', accent='brand') %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+    <p class="text-sm text-slate-500 dark:text-slate-400">{{ title }}</p>
+    <p class="text-2xl font-bold mt-2 text-navy-800 dark:text-white">{{ value }}</p>
+    {% if subtitle %}<p class="text-xs text-slate-400 mt-1">{{ subtitle }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro section(title, subtitle='', right='') %}
+<div class="flex items-center justify-between mb-4">
+    <div>
+        <h2 class="text-base font-bold text-navy-800 dark:text-white">{{ title }}</h2>
+        {% if subtitle %}<p class="text-sm text-slate-500 dark:text-slate-400">{{ subtitle }}</p>{% endif %}
+    </div>
+    {% if right %}<div>{{ right }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro card(body) %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm">
+    {{ body }}
+</div>
+{% endmacro %}
+
+{% macro badge(text, tone='slate') %}
+{% set tones = {
+    'slate':  'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+    'brand':  'bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300',
+    'green':  'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
+    'red':    'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+    'navy':   'bg-navy-100 text-navy-700 dark:bg-navy-700 dark:text-navy-100'
+} %}
+<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ tones.get(tone, tones['slate']) }}">{{ text }}</span>
+{% endmacro %}
+
+{% macro empty_state(title, subtitle='') %}
+<div class="text-center py-16">
+    <div class="mx-auto w-16 h-16 rounded-full bg-slate-100 dark:bg-navy-700 flex items-center justify-center mb-4">
+        <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0-3-3m3 3 3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"/>
+        </svg>
+    </div>
+    <p class="font-semibold text-slate-600 dark:text-slate-300">{{ title }}</p>
+    {% if subtitle %}<p class="text-sm text-slate-400 mt-1">{{ subtitle }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro kpi_card(title, value, subtitle='', trend=None, accent='brand', invert=False, icon='') %}
+{% set accents = {
+    'brand':  'from-orange-500 to-brand-600',
+    'emerald':'from-emerald-500 to-teal-600',
+    'sky':    'from-sky-500 to-blue-600',
+    'violet': 'from-violet-500 to-purple-600',
+    'rose':   'from-rose-500 to-pink-600',
+    'navy':   'from-navy-600 to-navy-800'
+} %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5 relative overflow-hidden">
+    <div class="flex items-start justify-between">
+        <div class="min-w-0">
+            <p class="text-sm text-slate-500 dark:text-slate-400 truncate">{{ title }}</p>
+            <p class="text-2xl font-extrabold mt-2 text-navy-800 dark:text-white tracking-tight">{{ value }}</p>
+            {% if subtitle %}<p class="text-xs text-slate-400 mt-1 truncate">{{ subtitle }}</p>{% endif %}
+        </div>
+        {% if trend is not none %}
+        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold
+            {% if (trend >= 0) != invert %}bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300{% else %}bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300{% endif %}">
+            {% if (trend >= 0) != invert %}▲{% else %}▼{% endif %}{{ trend|abs|fmt(1) }}%
+        </span>
+        {% else %}
+        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300">—</span>
+        {% endif %}
+    </div>
+    <div class="absolute -bottom-6 -start-6 w-24 h-24 rounded-full bg-gradient-to-br {{ accents.get(accent, accents['brand']) }} opacity-10"></div>
+</div>
+{% endmacro %}
+
+{% macro pagetitle(title, subtitle='') %}
+<div class="mb-6">
+    <h1 class="text-xl font-bold text-navy-800 dark:text-white">{{ title }}</h1>
+    {% if subtitle %}<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">{{ subtitle }}</p>{% endif %}
+</div>
+{% endmacro %}

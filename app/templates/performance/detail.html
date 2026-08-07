@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, empty_state, badge %}
+{% block title %}{{ period.name }} — تقرير الأداء{% endblock %}
+{% block page_title %}{{ period.name }}{% endblock %}
+{% block content %}
+
+{{ pagetitle(period.name, 'من ' ~ period.start_date ~ ' إلى ' ~ period.end_date ~ ' — أدخل مؤشرات الأداء والمصروفات ومبيعات المنتجات') }}
+
+<div class="flex flex-wrap gap-2 mb-6">
+    {% if has_perm('performance.edit') %}
+    <a href="/performance/{{ period.id }}/edit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-4 py-2 text-sm">تعديل الفترة</a>
+    <a href="/performance/import?period_id={{ period.id }}" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm">استيراد ملف</a>
+    {% endif %}
+    {% if has_perm('performance.export') %}
+    <a href="/performance/{{ period.id }}/export?fmt=xlsx" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm">تصدير إكسل</a>
+    <a href="/performance/{{ period.id }}/export?fmt=pdf" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm">تصدير PDF</a>
+    {% endif %}
+    {% if has_perm('performance.delete') %}
+    <form method="post" action="/performance/{{ period.id }}/delete" class="inline" onsubmit="return confirm('حذف الفترة وجميع بياناتها؟')">
+        <button class="rounded-xl border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 font-semibold px-4 py-2 text-sm">حذف</button>
+    </form>
+    {% endif %}
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    {{ stat_card('إجمالي المبيعات', (period.product_sales|sum(attribute='amount'))|money(currency)) }}
+    {{ stat_card('إجمالي المصروفات', total_expenses|money(currency)) }}
+    {{ stat_card('الصافي التقريبي', ((period.product_sales|sum(attribute='amount')) - total_expenses)|money(currency)) }}
+    {{ stat_card('عدد المؤشرات', period.kpis|length) }}
+</div>
+
+<div x-data="{ tab: 'kpis' }" class="mb-6">
+    <div class="flex gap-2 border-b border-slate-200 dark:border-navy-700 mb-4">
+        <button @click="tab='kpis'" :class="tab==='kpis' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-slate-500'" class="border-b-2 pb-2 px-1 text-sm font-semibold">المؤشرات ({{ period.kpis|length }})</button>
+        <button @click="tab='expenses'" :class="tab==='expenses' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-slate-500'" class="border-b-2 pb-2 px-1 text-sm font-semibold">المصروفات ({{ period.expenses|length }})</button>
+        <button @click="tab='products'" :class="tab==='products' ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-slate-500'" class="border-b-2 pb-2 px-1 text-sm font-semibold">مبيعات المنتجات ({{ period.product_sales|length }})</button>
+    </div>
+
+    <!-- ============ تبويب المؤشرات ============ -->
+    <div x-show="tab==='kpis'">
+        <form method="post" action="/performance/{{ period.id }}/kpis/save">
+            <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-bold text-navy-800 dark:text-white">مؤشرات الأداء</h3>
+                    <button type="button" onclick="addKpiRow()" class="rounded-xl border border-brand-300 text-brand-600 dark:text-brand-400 font-semibold px-4 py-2 text-sm hover:bg-brand-50 dark:hover:bg-navy-700">+ إضافة مؤشر</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                                <th class="px-4 py-3 font-semibold">المفتاح (داخلي)</th>
+                                <th class="px-4 py-3 font-semibold">البيان</th>
+                                <th class="px-4 py-3 font-semibold">القيمة</th>
+                            </tr>
+                        </thead>
+                        <tbody id="kpi-rows" class="divide-y divide-slate-100 dark:divide-navy-700">
+                            {% for row in kpi_rows %}
+                            <tr>
+                                <td class="px-4 py-2">
+                                    <input type="text" name="kpi_key" value="{{ row.key }}" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs font-mono" dir="ltr">
+                                </td>
+                                <td class="px-4 py-2">
+                                    <input type="text" name="kpi_label" value="{{ row.label }}" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs">
+                                </td>
+                                <td class="px-4 py-2">
+                                    <input type="text" name="kpi_value" value="{{ row.value }}" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs text-left" dir="ltr" placeholder="0">
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-xs text-slate-400 mt-3">المفتاح هو المعرّف الداخلي للمؤشر (للمقارنة بين الفترات). استخدم نفس المفتاح في كل الفترات ليُقارن النظام المؤشر معاً. يمكنك إضافة أي مؤشر جديد حسب حاجتك.</p>
+                <div class="flex justify-end pt-4">
+                    <button type="submit" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-6 py-2.5 text-sm">حفظ المؤشرات</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- ============ تبويب المصروفات ============ -->
+    <div x-show="tab==='expenses'">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">المصروفات المسجلة</div>
+                <div class="overflow-x-auto">
+                    {% if period.expenses %}
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                                <th class="px-4 py-3 font-semibold">الفئة</th>
+                                <th class="px-4 py-3 font-semibold">الوصف</th>
+                                <th class="px-4 py-3 font-semibold">المبلغ</th>
+                                <th class="px-4 py-3 font-semibold">التاريخ</th>
+                                {% if has_perm('performance.edit') %}<th class="px-4 py-3 font-semibold"></th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                            {% for e in period.expenses %}
+                            <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                                <td class="px-4 py-3"><span class="inline-flex items-center rounded-full bg-navy-100 dark:bg-navy-700 px-2.5 py-0.5 text-xs font-semibold text-navy-700 dark:text-navy-100">{{ e.category }}</span></td>
+                                <td class="px-4 py-3">{{ e.description or '—' }}</td>
+                                <td class="px-4 py-3 font-semibold">{{ e.amount|money(currency) }}</td>
+                                <td class="px-4 py-3 text-slate-500 dark:text-slate-400">{{ e.expense_date }}</td>
+                                {% if has_perm('performance.edit') %}
+                                <td class="px-4 py-3">
+                                    <form method="post" action="/performance/{{ period.id }}/expenses/{{ e.id }}/delete" onsubmit="return confirm('حذف هذا المصروف؟')">
+                                        <button class="text-red-600 dark:text-red-400 text-xs font-semibold">حذف</button>
+                                    </form>
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                    <div class="p-4">{{ empty_state('لا توجد مصروفات بعد', 'أضف المصروفات لتحليل التكرار والنسب') }}</div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="space-y-6">
+                <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+                    <h3 class="font-bold text-navy-800 dark:text-white mb-3">إضافة مصروف</h3>
+                    {% if has_perm('performance.edit') %}
+                    <form method="post" action="/performance/{{ period.id }}/expenses/add" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الفئة *</label>
+                            <input type="text" name="category" required list="expense-cats" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm" placeholder="مثال: خضروات، لحوم">
+                            <datalist id="expense-cats">
+                                {% for cat, _ in by_category %}<option value="{{ cat }}">{% endfor %}
+                                <option value="إيجار"><option value="كهرباء"><option value="مياه"><option value="غاز"><option value="رواتب"><option value="خامات"><option value="تسويق"><option value="صيانة">
+                            </datalist>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الوصف</label>
+                            <input type="text" name="description" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm" placeholder="وصف المصروف">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">المبلغ *</label>
+                            <input type="text" name="amount" required class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm text-left" dir="ltr" placeholder="0">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">التاريخ</label>
+                            <input type="date" name="expense_date" value="{{ period.start_date }}" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                        </div>
+                        <button type="submit" class="w-full rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2.5 text-sm">إضافة</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% if by_category %}
+                <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+                    <h3 class="font-bold text-navy-800 dark:text-white mb-3">توزيع المصروفات</h3>
+                    {% for cat, amt in by_category %}
+                    {% set pct = (amt / total_expenses * 100) if total_expenses else 0 %}
+                    <div class="mb-3">
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="font-semibold text-slate-600 dark:text-slate-300">{{ cat }}</span>
+                            <span class="text-slate-400">{{ amt|money(currency) }} — {{ pct|round(1) }}%</span>
+                        </div>
+                        <div class="h-2 rounded-full bg-slate-100 dark:bg-navy-700 overflow-hidden">
+                            <div class="h-full rounded-full bg-brand-500" style="width: {{ pct }}%"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ تبويب مبيعات المنتجات ============ -->
+    <div x-show="tab==='products'">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">مبيعات المنتجات</div>
+                <div class="overflow-x-auto">
+                    {% if period.product_sales %}
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                                <th class="px-4 py-3 font-semibold">المنتج</th>
+                                <th class="px-4 py-3 font-semibold">الكمية</th>
+                                <th class="px-4 py-3 font-semibold">المبلغ</th>
+                                {% if has_perm('performance.edit') %}<th class="px-4 py-3 font-semibold"></th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                            {% for s in period.product_sales %}
+                            <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                                <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ s.product_name }}</td>
+                                <td class="px-4 py-3">{{ s.quantity }}</td>
+                                <td class="px-4 py-3 font-semibold">{{ s.amount|money(currency) }}</td>
+                                {% if has_perm('performance.edit') %}
+                                <td class="px-4 py-3">
+                                    <form method="post" action="/performance/{{ period.id }}/products/{{ s.id }}/delete" onsubmit="return confirm('حذف هذا البند؟')">
+                                        <button class="text-red-600 dark:text-red-400 text-xs font-semibold">حذف</button>
+                                    </form>
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                    <div class="p-4">{{ empty_state('لا توجد مبيعات منتجات بعد', 'أدخل مبيعات كل منتج لتحليل الأكثر والأقل مبيعاً') }}</div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5 h-fit">
+                <h3 class="font-bold text-navy-800 dark:text-white mb-3">إضافة مبيعات منتج</h3>
+                {% if has_perm('performance.edit') %}
+                <form method="post" action="/performance/{{ period.id }}/products/add" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">اسم المنتج *</label>
+                        <input type="text" name="product_name" required class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm" placeholder="مثال: شاورما لحم">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الكمية المباعة</label>
+                        <input type="text" name="quantity" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm text-left" dir="ltr" placeholder="0">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">إجمالي المبلغ</label>
+                        <input type="text" name="amount" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm text-left" dir="ltr" placeholder="0">
+                    </div>
+                    <button type="submit" class="w-full rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2.5 text-sm">إضافة</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function addKpiRow() {
+    const tbody = document.getElementById('kpi-rows');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td class="px-4 py-2"><input type="text" name="kpi_key" class="kpi-key w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs font-mono" dir="ltr"></td>
+        <td class="px-4 py-2"><input type="text" name="kpi_label" class="kpi-label w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs"></td>
+        <td class="px-4 py-2"><input type="text" name="kpi_value" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs text-left" dir="ltr" placeholder="0"></td>`;
+    tbody.appendChild(tr);
+    const label = tr.querySelector('.kpi-label');
+    const key = tr.querySelector('.kpi-key');
+    label.addEventListener('input', () => {
+        if (!key.value) {
+            key.value = (label.value || '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
+        }
+    });
+}
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('#kpi-rows tr').forEach((tr) => {
+        const label = tr.querySelector('.kpi-label');
+        const key = tr.querySelector('.kpi-key');
+        if (label && key && !key.value) {
+            label.addEventListener('input', () => {
+                if (!key.value) {
+                    key.value = (label.value || '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
+                }
+            });
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle %}
+{% block title %}الأدوار والصلاحيات{% endblock %}
+{% block page_title %}الأدوار والصلاحيات{% endblock %}
+{% block content %}
+
+{{ pagetitle('الأدوار', 'أنشئ أدواراً وحدد لكل دور الصلاحيات المناسبة، ثم اربط المستخدمين بالأدوار') }}
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+    {% for r in roles %}
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-6">
+        <div class="flex items-center justify-between mb-1">
+            <h3 class="font-bold text-navy-800 dark:text-white text-lg">{{ r.name }}</h3>
+            {% if r.is_system %}
+            <span class="text-xs rounded-full bg-navy-100 dark:bg-navy-700 text-navy-700 dark:text-navy-100 px-3 py-1 font-semibold">دور أساسي</span>
+            {% else %}
+            <form method="post" action="/users/roles/{{ r.id }}/delete" onsubmit="return confirm('حذف الدور؟ لا يمكن حذف دور مرتبط بمستخدمين.')">
+                <button class="text-xs rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-300 px-3 py-1.5 font-semibold">حذف</button>
+            </form>
+            {% endif %}
+        </div>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">{{ r.description }}</p>
+
+        <form method="post" action="/users/roles/{{ r.id }}/update">
+            <input type="hidden" name="name" value="{{ r.name }}">
+            <input type="hidden" name="description" value="{{ r.description }}">
+
+            {% if r.has_all %}
+            <div class="rounded-xl bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 px-4 py-3 text-sm text-brand-700 dark:text-brand-300">
+                هذا الدور يملك جميع الصلاحيات
+            </div>
+            {% else %}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1.5 max-h-64 overflow-y-auto ps-1">
+                {% for key, label in permissions %}
+                <label class="flex items-center gap-2 py-1 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-navy-700/40 rounded px-1">
+                    <input type="checkbox" name="perms" value="{{ key }}"
+                           {% if key in r.permissions %}checked{% endif %}
+                           class="w-4 h-4 accent-brand-500">
+                    <span>{{ label }}</span>
+                </label>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if not r.is_system %}
+            <button type="submit" class="mt-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold px-5 py-2 text-sm transition-colors">
+                حفظ الصلاحيات
+            </button>
+            {% endif %}
+        </form>
+    </div>
+    {% endfor %}
+
+    <!-- إضافة دور جديد -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border-2 border-dashed border-slate-300 dark:border-navy-600 shadow-sm p-6">
+        <h3 class="font-bold text-navy-800 dark:text-white text-lg mb-4">إنشاء دور جديد</h3>
+        <form method="post" action="/users/roles/create" class="space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">اسم الدور *</label>
+                <input type="text" name="name" required class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">وصف الدور</label>
+                <input type="text" name="description" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+            </div>
+            <div class="rounded-xl bg-navy-50 dark:bg-navy-900/40 px-4 py-3 text-sm text-navy-700 dark:text-navy-200">
+                سيتم منح الدور الصلاحيات الافتراضية التالية ويمكنك تعديلها بعد الإنشاء:
+                <span class="font-semibold">عرض لوحة التحكم + عرض بيانات الكاشير</span>
+            </div>
+            <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-bold px-5 py-2 text-sm transition-colors">
+                إنشاء الدور
+            </button>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

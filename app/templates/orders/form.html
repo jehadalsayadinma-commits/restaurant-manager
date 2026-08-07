@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle %}
+{% block title %}{{ 'تعديل طلب' if order else 'طلب جديد' }}{% endblock %}
+{% block page_title %}{{ 'تعديل طلب' if order else 'طلب جديد' }}{% endblock %}
+{% block content %}
+
+{{ pagetitle(('تعديل طلب' if order else 'إدخال طلب جديد'), 'أدخل عناصر الطلب وسيُحسب الإجمالي والعمولة تلقائياً') }}
+
+<div class="max-w-3xl rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-6">
+    <form method="post" action="/orders/save">
+        {% if order %}<input type="hidden" name="order_id" value="{{ order.id }}">{% endif %}
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+            <div>
+                <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-1">المصدر *</label>
+                <select name="source_id" required class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-4 py-2.5 text-sm">
+                    {% for s in sources %}
+                    <option value="{{ s.id }}" {% if order and order.source_id == s.id %}selected{% endif %}>{{ s.name }}{% if s.default_commission_pct %} (عمولة {{ s.default_commission_pct }}%){% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-1">رقم الطلب</label>
+                <input type="text" name="order_number" value="{{ order.order_number if order else '' }}" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-4 py-2.5 text-sm" dir="ltr">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-1">التاريخ *</label>
+                <input type="date" name="order_date" required value="{{ order.order_date if order else today }}" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-4 py-2.5 text-sm">
+            </div>
+        </div>
+
+        <!-- العناصر -->
+        <div class="mb-4">
+            <div class="flex items-center justify-between mb-2">
+                <label class="text-sm font-semibold text-navy-800 dark:text-white">عناصر الطلب</label>
+                <button type="button" onclick="addItemRow()" class="rounded-xl border border-brand-300 text-brand-600 dark:text-brand-400 font-semibold px-4 py-1.5 text-xs hover:bg-brand-50 dark:hover:bg-navy-700">+ عنصر</button>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-navy-700">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                            <th class="px-4 py-2 font-semibold">المنتج</th>
+                            <th class="px-4 py-2 font-semibold w-24">الكمية</th>
+                            <th class="px-4 py-2 font-semibold w-32">السعر</th>
+                            <th class="px-4 py-2 font-semibold w-16">الإجمالي</th>
+                        </tr>
+                    </thead>
+                    <tbody id="items-rows" class="divide-y divide-slate-100 dark:divide-navy-700">
+                        {% if order and order.items %}
+                        {% for it in order.items %}
+                        <tr>
+                            <td class="px-3 py-2"><input type="text" name="item_name" value="{{ it.get('name', '') }}" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs"></td>
+                            <td class="px-3 py-2"><input type="text" name="item_qty" value="{{ it.get('qty', 1) }}" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs text-left" dir="ltr"></td>
+                            <td class="px-3 py-2"><input type="text" name="item_price" value="{{ it.get('price', 0) }}" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs text-left" dir="ltr"></td>
+                            <td class="px-3 py-2 text-xs font-semibold text-slate-500">—</td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td class="px-3 py-2"><input type="text" name="item_name" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs" placeholder="المنتج"></td>
+                            <td class="px-3 py-2"><input type="text" name="item_qty" value="1" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs text-left" dir="ltr"></td>
+                            <td class="px-3 py-2"><input type="text" name="item_price" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs text-left" dir="ltr"></td>
+                            <td class="px-3 py-2 text-xs font-semibold text-slate-500">—</td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+            <div>
+                <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-1">الخصم</label>
+                <input type="text" name="discount" value="{{ order.discount if order else '0' }}" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-4 py-2.5 text-sm text-left" dir="ltr">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-1">العمولة <span class="text-xs font-normal text-slate-400">(اتركها فارغة للاحتساب التلقائي)</span></label>
+                <input type="text" name="commission" value="{{ order.commission if order and order.commission else '' }}" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-4 py-2.5 text-sm text-left" dir="ltr" placeholder="تلقائي">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-1">رسوم التوصيل</label>
+                <input type="text" name="delivery_fee" value="{{ order.delivery_fee if order else '0' }}" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-4 py-2.5 text-sm text-left" dir="ltr">
+            </div>
+        </div>
+        <div class="mb-4">
+            <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-1">ملاحظات</label>
+            <textarea name="notes" rows="2" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-4 py-2.5 text-sm">{{ order.notes if order else '' }}</textarea>
+        </div>
+
+        <div class="flex gap-3 pt-2">
+            <button type="submit" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-6 py-2.5 text-sm">حفظ الطلب</button>
+            <a href="/orders" class="rounded-xl border border-slate-300 dark:border-navy-600 text-slate-600 dark:text-slate-300 font-semibold px-6 py-2.5 text-sm">إلغاء</a>
+        </div>
+    </form>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function addItemRow() {
+    const tbody = document.getElementById('items-rows');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td class="px-3 py-2"><input type="text" name="item_name" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs"></td>
+        <td class="px-3 py-2"><input type="text" name="item_qty" value="1" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs text-left" dir="ltr"></td>
+        <td class="px-3 py-2"><input type="text" name="item_price" class="w-full rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-1.5 text-xs text-left" dir="ltr"></td>
+        <td class="px-3 py-2 text-xs font-semibold text-slate-500">—</td>`;
+    tbody.appendChild(tr);
+}
+</script>
+{% endblock %}

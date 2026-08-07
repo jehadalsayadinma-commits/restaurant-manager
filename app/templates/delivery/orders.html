@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, empty_state %}
+{% block title %}طلبات التوصيل{% endblock %}
+{% block page_title %}طلبات التوصيل{% endblock %}
+{% block content %}
+
+{{ pagetitle('طلبات التوصيل', 'تتبع الطلبات الخارجية وصافي الربح بعد العمولة والتكلفة والوقود') }}
+
+<!-- الفلاتر -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4 mb-6">
+    <form method="get" action="/delivery/orders" class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">من تاريخ</label>
+            <input type="date" name="from_date" value="{{ filters.from }}" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">إلى تاريخ</label>
+            <input type="date" name="to_date" value="{{ filters.to }}" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">المندوب</label>
+            <select name="courier_id" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                <option value="0">الكل</option>
+                {% for c in couriers %}
+                <option value="{{ c.id }}" {% if filters.courier_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الحالة</label>
+            <select name="status" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                <option value="">الكل</option>
+                {% for s in status_list %}
+                <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-5 py-2 text-sm">عرض</button>
+        {% if has_perm('delivery.export') %}
+        <div class="ms-auto flex gap-2">
+            <a href="/delivery/orders/export?fmt=xlsx&from_date={{ filters.from }}&to_date={{ filters.to }}&courier_id={{ filters.courier_id }}&status={{ filters.status }}" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm">إكسل</a>
+            <a href="/delivery/orders/export?fmt=pdf&from_date={{ filters.from }}&to_date={{ filters.to }}&courier_id={{ filters.courier_id }}&status={{ filters.status }}" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm">PDF</a>
+        </div>
+        {% endif %}
+        {% if has_perm('delivery.edit') %}
+        <a href="/delivery/orders/new" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2 text-sm">+ طلب جديد</a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- الإجماليات -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <p class="text-sm text-slate-500 dark:text-slate-400">عدد الطلبات</p>
+        <p class="text-2xl font-bold mt-2 text-navy-800 dark:text-white">{{ totals.count }}</p>
+    </div>
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <p class="text-sm text-slate-500 dark:text-slate-400">قيمة الطلبات</p>
+        <p class="text-2xl font-bold mt-2 text-navy-800 dark:text-white">{{ totals.items|money(currency) }}</p>
+    </div>
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <p class="text-sm text-slate-500 dark:text-slate-400">العمولات والتكاليف</p>
+        <p class="text-2xl font-bold mt-2 text-amber-600 dark:text-amber-400">{{ (totals.commission + totals.courier_cost + totals.fuel)|money(currency) }}</p>
+    </div>
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <p class="text-sm text-slate-500 dark:text-slate-400">صافي الربح</p>
+        <p class="text-2xl font-bold mt-2 {% if totals.net >= 0 %}text-green-600 dark:text-green-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ totals.net|money(currency) }}</p>
+    </div>
+</div>
+
+{% if rows %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">التاريخ</th>
+                    <th class="px-4 py-3 font-semibold">رقم الطلب</th>
+                    <th class="px-4 py-3 font-semibold">المندوب</th>
+                    <th class="px-4 py-3 font-semibold">الشركة</th>
+                    <th class="px-4 py-3 font-semibold">المنطقة</th>
+                    <th class="px-4 py-3 font-semibold">قيمة الطلب</th>
+                    <th class="px-4 py-3 font-semibold">رسوم محصّلة</th>
+                    <th class="px-4 py-3 font-semibold">العمولة</th>
+                    <th class="px-4 py-3 font-semibold">المندوب</th>
+                    <th class="px-4 py-3 font-semibold">وقود</th>
+                    <th class="px-4 py-3 font-semibold">الصافي</th>
+                    <th class="px-4 py-3 font-semibold">الحالة</th>
+                    <th class="px-4 py-3 font-semibold"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for r in rows %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-3 whitespace-nowrap">{{ r.order.order_date }}</td>
+                    <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ r.order.order_number or '—' }}</td>
+                    <td class="px-4 py-3">{{ r.courier.name if r.courier else '—' }}</td>
+                    <td class="px-4 py-3">{{ r.company.name if r.company else '—' }}</td>
+                    <td class="px-4 py-3">{{ r.order.zone or '—' }}</td>
+                    <td class="px-4 py-3">{{ r.order.items_total|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ r.order.delivery_fee_collected|money(currency) }}</td>
+                    <td class="px-4 py-3 text-amber-600 dark:text-amber-400">{{ r.order.commission|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ r.order.courier_cost|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ r.order.fuel_cost|money(currency) }}</td>
+                    <td class="px-4 py-3 font-semibold {% if r.net >= 0 %}text-green-600 dark:text-green-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ r.net|money(currency) }}</td>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {% if r.order.status == 'مرتجع' %}bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300{% elif r.order.status == 'ملغي' %}bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300{% else %}bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300{% endif %}">{{ r.order.status }}</span>
+                    </td>
+                    <td class="px-4 py-3">
+                        <div class="flex gap-2 items-center">
+                            {% if has_perm('delivery.edit') %}<a href="/delivery/orders/{{ r.order.id }}/edit" class="text-brand-600 dark:text-brand-400 text-xs font-semibold">تعديل</a>{% endif %}
+                            {% if has_perm('delivery.delete') %}
+                            <form method="post" action="/delivery/orders/{{ r.order.id }}/delete" onsubmit="return confirm('حذف هذا الطلب؟')">
+                                <button class="text-red-600 dark:text-red-400 text-xs font-semibold">حذف</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm">
+    {{ empty_state('لا توجد طلبات في هذه الفترة', 'أضف طلباً جديداً أو وسّع نطاق التاريخ') }}
+</div>
+{% endif %}
+
+{% endblock %}

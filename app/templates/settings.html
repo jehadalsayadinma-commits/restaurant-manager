@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle %}
+{% block title %}الإعدادات{% endblock %}
+{% block page_title %}الإعدادات{% endblock %}
+{% block content %}
+
+{{ pagetitle('إعدادات النظام', 'اسم الشركة، الشعار، العملة، المظهر الافتراضي') }}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- بيانات الشركة -->
+    <div class="lg:col-span-2 rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-6">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-4">بيانات الشركة / المنشأة</h3>
+        <form method="post" action="/settings/save" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">اسم الشركة / المنشأة</label>
+                <input type="text" name="company_name" value="{{ settings_dict.company_name or '' }}"
+                       class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">الشعار النصي (وصف قصير)</label>
+                <input type="text" name="company_tagline" value="{{ settings_dict.company_tagline or '' }}"
+                       class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">العملة</label>
+                <input type="text" name="currency" value="{{ settings_dict.currency or 'ج.م' }}"
+                       class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">المظهر الافتراضي للمستخدمين الجدد</label>
+                <select name="theme_default" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+                    <option value="light" {% if settings_dict.theme_default == 'light' %}selected{% endif %}>فاتح</option>
+                    <option value="dark" {% if settings_dict.theme_default == 'dark' %}selected{% endif %}>داكن</option>
+                </select>
+            </div>
+            <div class="md:col-span-2">
+                <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">نص التذييل</label>
+                <input type="text" name="footer_text" value="{{ settings_dict.footer_text or '' }}"
+                       class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+            </div>
+            <div class="md:col-span-2">
+                <button type="submit" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold px-6 py-2.5 text-sm transition-colors">
+                    حفظ الإعدادات
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- الشعار -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-6">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-4">شعار الشركة</h3>
+
+        <div class="mb-4">
+            <div class="w-32 h-32 mx-auto rounded-2xl bg-navy-50 dark:bg-navy-900/40 border border-slate-200 dark:border-navy-600 flex items-center justify-center overflow-hidden">
+                {% if settings_dict.company_logo %}
+                    <img src="{{ settings_dict.company_logo }}?v={{ range(1,9999) | random }}" class="w-full h-full object-contain" alt="الشعار الحالي">
+                {% else %}
+                    <span class="text-5xl font-black text-brand-400">{{ (settings_dict.company_name or 'م')[0] }}</span>
+                {% endif %}
+            </div>
+            <p class="text-center text-xs text-slate-400 mt-2">المعاينة في الشريط الجانبي</p>
+        </div>
+
+        <form method="post" action="/settings/logo" enctype="multipart/form-data" class="space-y-3">
+            <input type="file" name="logo" accept="image/*" required
+                   class="block w-full text-sm text-slate-500 dark:text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-navy-800 dark:file:bg-navy-600 file:text-white file:px-4 file:py-2 file:text-sm">
+            <button type="submit" class="w-full rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-bold py-2.5 text-sm transition-colors">
+                رفع الشعار
+            </button>
+        </form>
+        {% if settings_dict.company_logo %}
+        <form method="post" action="/settings/logo/remove" class="mt-2" onsubmit="return confirm('إزالة الشعار الحالي؟')">
+            <button type="submit" class="w-full rounded-xl bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-300 font-bold py-2.5 text-sm hover:bg-red-100">
+                إزالة الشعار
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

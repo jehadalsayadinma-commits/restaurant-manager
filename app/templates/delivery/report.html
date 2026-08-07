@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, empty_state %}
+{% block title %}تقرير التوصيل{% endblock %}
+{% block page_title %}تقرير التوصيل{% endblock %}
+{% block content %}
+
+{{ pagetitle('تقرير التوصيل', 'تحليل الطلبات حسب المندوب والشركة مع صافي الربح') }}
+
+<!-- الفلاتر -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4 mb-6">
+    <form method="get" action="/delivery/report" class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">من تاريخ</label>
+            <input type="date" name="from_date" value="{{ filters.from }}" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">إلى تاريخ</label>
+            <input type="date" name="to_date" value="{{ filters.to }}" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-5 py-2 text-sm">عرض</button>
+    </form>
+</div>
+
+{% if totals.count %}
+<div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <p class="text-sm text-slate-500 dark:text-slate-400">الطلبات</p>
+        <p class="text-2xl font-bold mt-2 text-navy-800 dark:text-white">{{ totals.count }}</p>
+    </div>
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <p class="text-sm text-slate-500 dark:text-slate-400">رسوم محصّلة</p>
+        <p class="text-2xl font-bold mt-2 text-navy-800 dark:text-white">{{ totals.fees|money(currency) }}</p>
+    </div>
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <p class="text-sm text-slate-500 dark:text-slate-400">عمولات</p>
+        <p class="text-2xl font-bold mt-2 text-amber-600 dark:text-amber-400">{{ totals.commission|money(currency) }}</p>
+    </div>
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <p class="text-sm text-slate-500 dark:text-slate-400">تكاليف (مندوب+وقود)</p>
+        <p class="text-2xl font-bold mt-2 text-amber-600 dark:text-amber-400">{{ (totals.courier_cost + totals.fuel)|money(currency) }}</p>
+    </div>
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <p class="text-sm text-slate-500 dark:text-slate-400">صافي الربح</p>
+        <p class="text-2xl font-bold mt-2 {% if totals.net >= 0 %}text-green-600 dark:text-green-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ totals.net|money(currency) }}</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-4">الصافي والرسوم حسب المندوب</h3>
+        <div class="h-72"><canvas id="courierChart"></canvas></div>
+    </div>
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-4">توزيع الحالات</h3>
+        <div class="h-72"><canvas id="statusChart"></canvas></div>
+    </div>
+</div>
+
+<!-- حسب المندوب -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden mb-6">
+    <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">حسب المندوب</div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">المندوب</th>
+                    <th class="px-4 py-3 font-semibold">الطلبات</th>
+                    <th class="px-4 py-3 font-semibold">الرسوم</th>
+                    <th class="px-4 py-3 font-semibold">تكاليف المندوب</th>
+                    <th class="px-4 py-3 font-semibold">الصافي</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for r in courier_rows %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ r.name }}</td>
+                    <td class="px-4 py-3">{{ r.count }}</td>
+                    <td class="px-4 py-3">{{ r.fees|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ r.costs|money(currency) }}</td>
+                    <td class="px-4 py-3 font-semibold {% if r.net >= 0 %}text-green-600 dark:text-green-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ r.net|money(currency) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- حسب الشركة -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">حسب شركة التوصيل</div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">الشركة</th>
+                    <th class="px-4 py-3 font-semibold">الطلبات</th>
+                    <th class="px-4 py-3 font-semibold">الرسوم</th>
+                    <th class="px-4 py-3 font-semibold">العمولات</th>
+                    <th class="px-4 py-3 font-semibold">التكاليف</th>
+                    <th class="px-4 py-3 font-semibold">الصافي</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for r in company_rows %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ r.name }}</td>
+                    <td class="px-4 py-3">{{ r.count }}</td>
+                    <td class="px-4 py-3">{{ r.fees|money(currency) }}</td>
+                    <td class="px-4 py-3 text-amber-600 dark:text-amber-400">{{ r.commission|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ r.costs|money(currency) }}</td>
+                    <td class="px-4 py-3 font-semibold {% if r.net >= 0 %}text-green-600 dark:text-green-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ r.net|money(currency) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm">
+    {{ empty_state('لا توجد بيانات في هذه الفترة', 'أضف طلبات توصيل أو وسّع نطاق التاريخ') }}
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if totals.count %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const labels = {{ labels | tojson }};
+    const data = {{ chart_data | tojson }};
+    const colors = ['#f97316', '#1a2745', '#ea580c', '#22c55e', '#3b82f6', '#8b5cf6', '#14b8a6'];
+
+    const cC = document.getElementById('courierChart');
+    if (cC) {
+        new Chart(cC, {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [
+                    { label: 'الرسوم', data: data.fees, backgroundColor: colors[0], borderRadius: 6 },
+                    { label: 'الصافي', data: data.net, backgroundColor: colors[1], borderRadius: 6 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    const cS = document.getElementById('statusChart');
+    if (cS) {
+        new Chart(cS, {
+            type: 'doughnut',
+            data: {
+                labels: {{ status_counts.keys() | list | tojson }},
+                datasets: [{
+                    data: {{ status_counts.values() | list | tojson }},
+                    backgroundColor: colors,
+                    borderWidth: 0
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, empty_state %}
+{% block title %}التقرير التحليلي للكاشير{% endblock %}
+{% block page_title %}التقرير التحليلي للكاشير{% endblock %}
+{% block content %}
+
+{{ pagetitle('التحليل والتقرير', 'تجميع البيانات حسب اليوم أو حسب الكاشير مع رسوم بيانية') }}
+
+<!-- الفلاتر -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4 mb-6">
+    <form method="get" action="/cashier/report" class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">من تاريخ</label>
+            <input type="date" name="from_date" value="{{ filters.from }}" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">إلى تاريخ</label>
+            <input type="date" name="to_date" value="{{ filters.to }}" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الكاشير</label>
+            <select name="cashier_id" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                <option value="0">كل الكاشيرات</option>
+                {% for c in cashiers %}
+                <option value="{{ c.id }}" {% if filters.cashier_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">التجميع حسب</label>
+            <select name="group_by" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                <option value="day" {% if group_by == 'day' %}selected{% endif %}>اليوم</option>
+                <option value="cashier" {% if group_by == 'cashier' %}selected{% endif %}>الكاشير</option>
+            </select>
+        </div>
+        <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-5 py-2 text-sm">عرض</button>
+        <div class="ms-auto flex gap-2">
+            {% if has_perm('cashier.export') %}
+            <a href="/cashier/export?fmt=xlsx&from_date={{ filters.from }}&to_date={{ filters.to }}&cashier_id={{ filters.cashier_id }}" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">تصدير إكسل</a>
+            <a href="/cashier/export?fmt=pdf&from_date={{ filters.from }}&to_date={{ filters.to }}&cashier_id={{ filters.cashier_id }}" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">تصدير PDF</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<!-- الإجماليات -->
+<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+    {{ stat_card('كاش', totals.cash|money(currency)) }}
+    {{ stat_card('شبكة', totals.network|money(currency)) }}
+    {{ stat_card('كيتا', totals.keta|money(currency)) }}
+    {{ stat_card('مبيعات النظام', totals.system|money(currency)) }}
+    {{ stat_card('مرتجعات', totals.returns|money(currency)) }}
+    {{ stat_card('صافي العجز/الزيادة', totals.shortage|money(currency)) }}
+</div>
+
+{% if rows %}
+<!-- الرسوم البيانية -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-4">توزيع المبيعات (كاش / شبكة / كيتا)</h3>
+        <div class="h-64"><canvas id="barChart"></canvas></div>
+    </div>
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-4">مقارنة مبيعات النظام مقابل المرتجعات</h3>
+        <div class="h-64"><canvas id="lineChart"></canvas></div>
+    </div>
+</div>
+
+<!-- جدول التجميع -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">{{ 'اليوم' if group_by == 'day' else 'الكاشير' }}</th>
+                    <th class="px-4 py-3 font-semibold">عدد السجلات</th>
+                    <th class="px-4 py-3 font-semibold">كاش</th>
+                    <th class="px-4 py-3 font-semibold">شبكة</th>
+                    <th class="px-4 py-3 font-semibold">كيتا</th>
+                    <th class="px-4 py-3 font-semibold">مبيعات النظام</th>
+                    <th class="px-4 py-3 font-semibold">مرتجعات</th>
+                    <th class="px-4 py-3 font-semibold">العجز/الزيادة</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for r in rows %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-3 font-semibold">{{ r[0] }}</td>
+                    <td class="px-4 py-3">{{ r[1] }}</td>
+                    <td class="px-4 py-3">{{ r[2]|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ r[3]|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ r[4]|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ r[5]|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ r[6]|money(currency) }}</td>
+                    <td class="px-4 py-3 {% if r[7] < 0 %}text-red-600 dark:text-red-400{% elif r[7] > 0 %}text-green-600 dark:text-green-400{% endif %}">{{ r[7]|money(currency) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm">
+    {{ empty_state('لا توجد بيانات في هذه الفترة', 'غيّر نطاق التاريخ أو أضف سجلات جديدة') }}
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if rows %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const labels = {{ labels | tojson }};
+
+    const bar = document.getElementById('barChart');
+    if (bar) {
+        new Chart(bar, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    { label: 'كاش', data: {{ cash_vals | tojson }}, backgroundColor: '#f97316', borderRadius: 6 },
+                    { label: 'شبكة', data: {{ net_vals | tojson }}, backgroundColor: '#1a2745', borderRadius: 6 },
+                    { label: 'كيتا', data: {{ keta_vals | tojson }}, backgroundColor: '#fb923c', borderRadius: 6 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    const line = document.getElementById('lineChart');
+    if (line) {
+        new Chart(line, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    { label: 'مبيعات النظام', data: {{ sys_vals | tojson }}, borderColor: '#1a2745', backgroundColor: 'rgba(26,39,69,0.1)', tension: 0.4, fill: true },
+                    { label: 'المرتجعات', data: {{ ret_vals | tojson }}, borderColor: '#ea580c', backgroundColor: 'rgba(234,88,12,0.1)', tension: 0.4, fill: true }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

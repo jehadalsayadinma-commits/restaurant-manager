@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle %}
+{% block title %}{{ 'تعديل موظف' if emp else 'إضافة موظف جديد' }}{% endblock %}
+{% block page_title %}{{ 'تعديل موظف' if emp else 'إضافة موظف جديد' }}{% endblock %}
+{% block content %}
+
+{{ pagetitle('بيانات الموظف', 'الراتب يُستخدم لحساب الصافي بعد السلف والخصومات') }}
+
+<div class="max-w-4xl rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-6">
+    <form method="post" action="/employees/save" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+        <input type="hidden" name="employee_id" value="{{ emp.id if emp else 0 }}">
+
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">الاسم *</label>
+            <input type="text" name="name" required value="{{ emp.name if emp else '' }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">الهاتف</label>
+            <input type="text" name="phone" value="{{ emp.phone if emp else '' }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">الوظيفة</label>
+            <input type="text" name="job_title" value="{{ emp.job_title if emp else '' }}" placeholder="مثال: شيف، كاشير"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">الراتب الأساسي</label>
+            <input type="number" step="0.01" name="salary" value="{{ '%.2f'|format(emp.salary) if emp else '0' }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">تاريخ التعيين</label>
+            <input type="date" name="hire_date" value="{{ emp.hire_date.isoformat() if emp and emp.hire_date else '' }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div class="flex items-end pb-1">
+            <label class="flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
+                <input type="checkbox" name="is_active" value="1" {% if not emp or emp.is_active %}checked{% endif %}
+                       class="rounded border-slate-300 dark:border-navy-600 w-4 h-4"> نشط
+            </label>
+        </div>
+
+        <div class="md:col-span-2">
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">ملاحظات</label>
+            <textarea name="notes" rows="3" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">{{ emp.notes if emp else '' }}</textarea>
+        </div>
+
+        <div class="md:col-span-2 flex gap-3">
+            <button type="submit" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold px-6 py-2.5 text-sm shadow-lg shadow-brand-500/25">
+                {{ 'حفظ التعديلات' if emp else 'إضافة الموظف' }}
+            </button>
+            <a href="/employees" class="rounded-xl bg-slate-100 dark:bg-navy-700 hover:bg-slate-200 dark:hover:bg-navy-600 text-slate-600 dark:text-slate-200 font-semibold px-6 py-2.5 text-sm">إلغاء</a>
+        </div>
+    </form>
+</div>
+
+{% endblock %}

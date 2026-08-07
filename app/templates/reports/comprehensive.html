@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, badge, empty_state %}
+{% block title %}التقرير الشامل{% endblock %}
+{% block page_title %}التقرير الشامل{% endblock %}
+{% block content %}
+
+{{ pagetitle('التقرير الشامل', 'قائمة دخل + مؤشرات عالمية + طرق الدفع + أعلى/أقل المبيعات + المصروفات بنسب') }}
+
+{% if empty %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm">
+    {{ empty_state('لا توجد فترات بعد', 'أنشئ فترة في تقرير الأداء الشامل أولاً ثم ارجع هنا') }}
+</div>
+{% else %}
+
+<!-- الفلاتر -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4 mb-6">
+    <form method="get" action="/reports" class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الفترة</label>
+            <select name="period_id" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                {% for p in periods %}
+                <option value="{{ p.id }}" {% if period and period.id == p.id %}selected{% endif %}>{{ p.name }} ({{ p.start_date.isoformat() }} ← {{ p.end_date.isoformat() }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-5 py-2 text-sm">عرض</button>
+        {% if has_perm('reports.export') %}
+        <div class="ms-auto flex gap-2">
+            <a href="/reports/export?fmt=xlsx&period_id={{ period.id }}" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">تصدير إكسل</a>
+            <a href="/reports/export?fmt=pdf&period_id={{ period.id }}" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">تصدير PDF</a>
+        </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <!-- ============ قائمة الدخل ============ -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-navy-900/40">
+            <h3 class="font-bold text-navy-800 dark:text-white">قائمة الدخل</h3>
+        </div>
+        <div class="p-5 space-y-3 text-sm">
+            <div class="flex justify-between"><span class="text-slate-500">إجمالي المبيعات</span><span class="font-bold">{{ sales|money(currency) }}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">المرتجعات</span><span class="font-semibold text-red-600 dark:text-red-400">{{ returns|money(currency) }}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">صافي المبيعات</span><span class="font-bold">{{ net_sales|money(currency) }}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">تكلفة البضاعة المباعة</span><span class="font-semibold {% if cogs is not none %}text-orange-600 dark:text-orange-400{% endif %}">{{ cogs|money(currency) if cogs is not none else '—' }}</span></div>
+            <div class="flex justify-between pt-2 border-t border-slate-100 dark:border-navy-700"><span class="text-slate-500">إجمالي الربح</span><span class="font-bold {% if gross_profit is not none %}{% if gross_profit < 0 %}text-red-600{% else %}text-emerald-600 dark:text-emerald-400{% endif %}{% endif %}">{{ gross_profit|money(currency) if gross_profit is not none else '—' }}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">المصروفات التشغيلية</span><span class="font-semibold text-red-600 dark:text-red-400">{{ operating_expenses|money(currency) }}</span></div>
+            <div class="flex justify-between pt-2 border-t-2 border-slate-200 dark:border-navy-600"><span class="font-bold text-navy-800 dark:text-white">صافي الربح</span><span class="font-extrabold {% if net_profit is not none %}{% if net_profit < 0 %}text-red-600 dark:text-red-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}{% endif %}">{{ net_profit|money(currency) if net_profit is not none else '—' }}</span></div>
+        </div>
+    </div>
+
+    <!-- ============ المؤشرات العالمية ============ -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-navy-900/40">
+            <h3 class="font-bold text-navy-800 dark:text-white">المؤشرات العالمية</h3>
+            <p class="text-xs text-slate-400 mt-0.5">مقارنة بنطاقات مرجعية معروفة لقطاع المطاعم</p>
+        </div>
+        <div class="divide-y divide-slate-100 dark:divide-navy-700">
+            {% for ind in indicators %}
+            <div class="px-5 py-3 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="font-semibold text-sm text-navy-800 dark:text-white">{{ ind.label }}</p>
+                    <p class="text-xs text-slate-400 mt-0.5 truncate">{{ ind.hint }}</p>
+                </div>
+                <div class="text-end shrink-0">
+                    <p class="font-bold text-sm">{{ ind.actual ~ '%' if ind.actual is not none else '—' }}</p>
+                    <p class="text-xs text-slate-400">{{ ind.range }}</p>
+                </div>
+                <div class="shrink-0">
+                    {% if ind.status == 'green' %}{{ badge('ضمن النطاق', 'green') }}
+                    {% elif ind.status == 'navy' %}{{ badge('قريب من الحد', 'navy') }}
+                    {% else %}{{ badge('خارج النطاق', 'red') }}{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <!-- ============ طرق الدفع ============ -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-1">توزيع طرق الدفع</h3>
+        <p class="text-xs text-slate-400 mb-4">{{ days_count }} يوم تشغيل — إجمالي {{ pay_total|money(currency) }}</p>
+        <div class="h-56"><canvas id="payChart"></canvas></div>
+        <div class="grid grid-cols-3 gap-3 mt-4 text-center">
+            <div><p class="text-xs text-slate-400">كاش</p><p class="font-bold">{{ pay_cash|money(currency) }}</p></div>
+            <div><p class="text-xs text-slate-400">شبكة</p><p class="font-bold">{{ pay_network|money(currency) }}</p></div>
+            <div><p class="text-xs text-slate-400">كيتا</p><p class="font-bold">{{ pay_keta|money(currency) }}</p></div>
+        </div>
+    </div>
+
+    <!-- ============ المصروفات بنسب ============ -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-1">المصروفات حسب الفئة</h3>
+        <p class="text-xs text-slate-400 mb-4">إجمالي {{ expense_total|money(currency) }} كنسبة من المبيعات</p>
+        {% if expense_cats %}
+        <div class="h-56"><canvas id="expChart"></canvas></div>
+        <div class="mt-4 space-y-2">
+            {% for c in expense_cats %}
+            <div class="flex justify-between text-sm">
+                <span class="text-slate-600 dark:text-slate-300">{{ c.category }}</span>
+                <span><span class="font-bold">{{ c.total|money(currency) }}</span> <span class="text-xs text-slate-400">({{ c.pct|round(1) }}%)</span></span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="h-56 flex items-center justify-center text-sm text-slate-400">لا توجد مصروفات في هذه الفترة</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- ============ أعلى المبيعات ============ -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-navy-900/40">
+            <h3 class="font-bold text-navy-800 dark:text-white">أعلى المبيعات</h3>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                    {% for s in top_products %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                        <td class="px-5 py-2.5 font-semibold">{{ s.product_name }}</td>
+                        <td class="px-5 py-2.5 text-slate-500">×{{ s.quantity|fmt(2) }}</td>
+                        <td class="px-5 py-2.5 font-bold text-end">{{ s.amount|money(currency) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td class="px-5 py-8 text-center text-sm text-slate-400">لا توجد مبيعات مسجلة</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ============ أقل المبيعات ============ -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-navy-900/40">
+            <h3 class="font-bold text-navy-800 dark:text-white">أقل المبيعات</h3>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                    {% for s in least_products %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                        <td class="px-5 py-2.5 font-semibold">{{ s.product_name }}</td>
+                        <td class="px-5 py-2.5 text-slate-500">×{{ s.quantity|fmt(2) }}</td>
+                        <td class="px-5 py-2.5 font-bold text-end">{{ s.amount|money(currency) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td class="px-5 py-8 text-center text-sm text-slate-400">سجّل أكثر من 10 منتجات لعرض الأقل مبيعاً</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if not empty and pay_total > 0 %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const pay = document.getElementById('payChart');
+    if (pay) {
+        new Chart(pay, {
+            type: 'doughnut',
+            data: {
+                labels: {{ donut_labels | tojson }},
+                datasets: [{
+                    data: {{ donut_vals | tojson }},
+                    backgroundColor: ['#f97316', '#1a2745', '#fb923c'],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+    const exp = document.getElementById('expChart');
+    if (exp && {{ exp_vals | tojson }}.length) {
+        new Chart(exp, {
+            type: 'bar',
+            data: {
+                labels: {{ exp_labels | tojson }},
+                datasets: [{ label: 'المبلغ', data: {{ exp_vals | tojson }}, backgroundColor: '#ea580c', borderRadius: 6 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

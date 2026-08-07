@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle %}
+{% block title %}تعيين الأعمدة — {{ period.name }}{% endblock %}
+{% block page_title %}تعيين الأعمدة{% endblock %}
+{% block content %}
+
+{{ pagetitle('تعيين الأعمدة — ' ~ period.name, 'حدد أي عمود يمثل أي حقل. يقترح النظام تلقائياً حسب أسماء الأعمدة ويمكنك تغييره يدوياً') }}
+
+<form method="post" action="/performance/import/apply">
+    <input type="hidden" name="period_id" value="{{ period.id }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="target_type" value="{{ target_type }}">
+
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5 mb-6">
+        <label class="inline-flex items-center gap-2 text-sm font-semibold text-navy-800 dark:text-white">
+            <input type="checkbox" name="has_header" value="1" checked class="rounded border-slate-300">
+            الصف الأول يحتوي على عناوين الأعمدة (تجاهله عند الاستيراد)
+        </label>
+        <p class="text-xs text-slate-400 mt-1">{{ total_rows }} صف بيانات</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+        {% for field in fields %}
+        {% set field_names = {
+            'key': 'المفتاح الداخلي (اختياري)', 'label': 'البيان / الاسم',
+            'value': 'القيمة / المبلغ', 'category': 'الفئة',
+            'description': 'الوصف (اختياري)', 'amount': 'المبلغ',
+            'date': 'التاريخ (اختياري)', 'product': 'اسم المنتج',
+            'quantity': 'الكمية'
+        } %}
+        {% set col_names = {
+            'key': 'key_col', 'label': 'label_col', 'value': 'value_col',
+            'category': 'category_col', 'description': 'description_col',
+            'amount': 'amount_col', 'date': 'date_col', 'product': 'product_col',
+            'quantity': 'quantity_col'
+        } %}
+        <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4">
+            <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-2">{{ field_names[field] }}</label>
+            <select name="{{ col_names[field] }}" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                <option value="-1">— تجاهل هذا الحقل —</option>
+                {% for h in headers %}
+                <option value="{{ loop.index0 }}" {% if guess.get(field) == loop.index0 %}selected{% endif %}>{{ h }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- معاينة البيانات -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden mb-6">
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">معاينة أول {{ preview|length }} صف</div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+                <thead>
+                    <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                        <th class="px-3 py-2 font-semibold">#</th>
+                        {% for h in headers %}<th class="px-3 py-2 font-semibold">{{ h }}</th>{% endfor %}
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                    {% for row in preview %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                        <td class="px-3 py-2 text-slate-400">{{ loop.index }}</td>
+                        {% for cell in row %}<td class="px-3 py-2">{{ cell }}</td>{% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="flex gap-3">
+        <button type="submit" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-6 py-2.5 text-sm">استيراد الآن</button>
+        <a href="/performance/import" class="rounded-xl border border-slate-300 dark:border-navy-600 text-slate-600 dark:text-slate-300 font-semibold px-6 py-2.5 text-sm">رفع ملف آخر</a>
+    </div>
+</form>
+
+{% endblock %}

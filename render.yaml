@@ -1,0 +1,31 @@
+# إعدادات الرفع إلى منصة Render السحابية (مجاني)
+# انشر من خلال: New -> Blueprint (أو اربط هذا المستودع في dash.render.com)
+#
+# ملاحظة مهمة للبيانات:
+#   Render لم تعد توفر قاعدة بيانات مجانية. للحفاظ على بياناتك استخدم
+#   قاعدة Postgres مجانية خارجية (مثال: Neon أو Supabase) وضع رابطها
+#   في متغير DATABASE_URL أسفل لوحة الإعدادات، مثل:
+#   postgresql://user:pass@host:5432/dbname
+services:
+  - type: web
+    name: restaurant-manager
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SESSION_HTTPS_ONLY
+        value: "true"
+      # ضع رابط قاعدة بياناتك المجانية هنا، أو اتركه فارغاً ليعمل بـ SQLite
+      - key: DATABASE_URL
+        sync: false
+      # اترك هذا فارغاً وسيُستخدم تلقائياً بعد أول زيارة (اختياري)
+      # يُستخدم في sitemap.xml فقط — املأه بعنوان الموقع بعد نشره، مثل:
+      #   https://restaurant-manager.onrender.com
+      - key: PUBLIC_URL
+        sync: false
+      # كلمة مرور حساب الأدمن عند أول تشغيل فقط (استخدم كلمة قوية!)
+      - key: ADMIN_PASSWORD
+        sync: false

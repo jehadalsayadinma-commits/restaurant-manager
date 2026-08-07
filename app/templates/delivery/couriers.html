@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, empty_state %}
+{% block title %}المندوبون وشركات التوصيل{% endblock %}
+{% block page_title %}المندوبون وشركات التوصيل{% endblock %}
+{% block content %}
+
+{{ pagetitle('إدارة المندوبين وشركات التوصيل', 'المناديب ومرتباتهم ووسائلهم + شركات التوصيل ونسب عمولاتها') }}
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+    <!-- المندوبون -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5 h-fit">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-3">إضافة مندوب</h3>
+        <form method="post" action="/delivery/couriers/save" class="space-y-3">
+            <input type="hidden" name="courier_id" value="0">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الاسم *</label>
+                    <input type="text" name="name" required class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm" placeholder="مثال: أحمد">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الهاتف</label>
+                    <input type="text" name="phone" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm" dir="ltr">
+                </div>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الوسيلة</label>
+                    <select name="vehicle" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                        {% for v in ['موتوسيكل', 'عربية', 'دراجة', 'سير'] %}
+                        <option value="{{ v }}">{{ v }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">المرتب</label>
+                    <input type="text" name="base_salary" value="0" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm text-left" dir="ltr">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">تاريخ التعيين</label>
+                    <input type="date" name="hire_date" value="{{ today }}" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                </div>
+            </div>
+            <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                <input type="checkbox" name="is_active" value="1" checked class="rounded border-slate-300"> مفعّل
+            </label>
+            <button type="submit" class="w-full rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2.5 text-sm">إضافة المندوب</button>
+        </form>
+    </div>
+
+    <!-- شركات التوصيل -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5 h-fit">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-3">إضافة شركة توصيل</h3>
+        <form method="post" action="/delivery/companies/save" class="space-y-3">
+            <input type="hidden" name="company_id" value="0">
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الاسم *</label>
+                <input type="text" name="name" required class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm" placeholder="مثال: طلبات">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">نسبة العمولة %</label>
+                <input type="text" name="commission_pct" value="0" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm text-left" dir="ltr">
+            </div>
+            <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                <input type="checkbox" name="is_active" value="1" checked class="rounded border-slate-300"> مفعّل
+            </label>
+            <button type="submit" class="w-full rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2.5 text-sm">إضافة الشركة</button>
+        </form>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
+    <!-- قائمة المندوبين -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">المندوبون ({{ couriers|length }})</div>
+        {% if couriers %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                        <th class="px-4 py-3 font-semibold">الاسم</th>
+                        <th class="px-4 py-3 font-semibold">الهاتف</th>
+                        <th class="px-4 py-3 font-semibold">الوسيلة</th>
+                        <th class="px-4 py-3 font-semibold">المرتب</th>
+                        <th class="px-4 py-3 font-semibold">الحالة</th>
+                        <th class="px-4 py-3 font-semibold"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                    {% for c in couriers %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                        <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ c.name }}</td>
+                        <td class="px-4 py-3" dir="ltr">{{ c.phone or '—' }}</td>
+                        <td class="px-4 py-3">{{ c.vehicle or '—' }}</td>
+                        <td class="px-4 py-3">{{ c.base_salary|money(currency) }}</td>
+                        <td class="px-4 py-3">{{ 'مفعّل' if c.is_active else 'معطّل' }}</td>
+                        <td class="px-4 py-3">
+                            {% if has_perm('delivery.delete') %}
+                            <form method="post" action="/delivery/couriers/{{ c.id }}/delete" onsubmit="return confirm('حذف هذا المندوب؟')">
+                                <button class="text-red-600 dark:text-red-400 text-xs font-semibold">حذف</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4">{{ empty_state('لا يوجد مندوبون', 'أضف أول مندوب من النموذج أعلاه') }}</div>
+        {% endif %}
+    </div>
+
+    <!-- قائمة الشركات -->
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">شركات التوصيل ({{ companies|length }})</div>
+        {% if companies %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                        <th class="px-4 py-3 font-semibold">الاسم</th>
+                        <th class="px-4 py-3 font-semibold">نسبة العمولة</th>
+                        <th class="px-4 py-3 font-semibold">الحالة</th>
+                        <th class="px-4 py-3 font-semibold"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                    {% for co in companies %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                        <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ co.name }}</td>
+                        <td class="px-4 py-3">{{ co.commission_pct }}%</td>
+                        <td class="px-4 py-3">{{ 'مفعّل' if co.is_active else 'معطّل' }}</td>
+                        <td class="px-4 py-3">
+                            {% if has_perm('delivery.delete') %}
+                            <form method="post" action="/delivery/companies/{{ co.id }}/delete" onsubmit="return confirm('حذف هذه الشركة؟')">
+                                <button class="text-red-600 dark:text-red-400 text-xs font-semibold">حذف</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4">{{ empty_state('لا توجد شركات', 'أضف أول شركة من النموذج أعلاه') }}</div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, badge, empty_state %}
+{% block title %}المرتجعات{% endblock %}
+{% block page_title %}المرتجعات{% endblock %}
+{% block content %}
+
+{{ pagetitle('سجل المرتجعات', 'تسجيل مرتجعات الكاشيرات مع الأصناف والسبب والمرفق، وتقارير يومية وأسبوعية وشهرية') }}
+
+<!-- بطاقات الإجماليات -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    {{ stat_card('عدد الحالات', entries|length) }}
+    {{ stat_card('إجمالي قيمة المرتجعات', total|money(currency)) }}
+    {{ stat_card('بدون سبب موضح', entries|selectattr('reason_clarified', 'equalto', false)|list|length) }}
+    {{ stat_card('المرتجع غير مرفق', entries|selectattr('attachment_provided', 'equalto', false)|list|length) }}
+</div>
+
+<!-- الفلاتر -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4 mb-6">
+    <form method="get" action="/returns" class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">من تاريخ</label>
+            <input type="date" name="from_date" value="{{ filter_from }}"
+                   class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">إلى تاريخ</label>
+            <input type="date" name="to_date" value="{{ filter_to }}"
+                   class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الكاشير</label>
+            <select name="cashier_id" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                <option value="">كل الكاشيرات</option>
+                {% for c in cashiers %}
+                <option value="{{ c.id }}" {% if filter_cashier == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-5 py-2 text-sm">عرض</button>
+        <div class="flex gap-2 ms-auto">
+            {% if has_perm('returns.export') %}
+            <a href="/returns/export?fmt=xlsx&from_date={{ filter_from }}&to_date={{ filter_to }}"
+               class="inline-flex items-center gap-2 rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">تصدير إكسل</a>
+            <a href="/returns/export?fmt=pdf&from_date={{ filter_from }}&to_date={{ filter_to }}"
+               class="inline-flex items-center gap-2 rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">تصدير PDF</a>
+            {% endif %}
+            {% if has_perm('returns.reports') %}
+            <a href="/returns/report"
+               class="inline-flex items-center gap-2 rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-4 py-2 text-sm">التقرير التحليلي</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="flex justify-end mb-4">
+    {% if has_perm('returns.edit') %}
+    <a href="/returns/new" class="inline-flex items-center gap-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold px-5 py-2.5 text-sm shadow-lg shadow-brand-500/25">+ تسجيل مرتجع</a>
+    {% endif %}
+</div>
+
+<!-- الجدول -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">التاريخ</th>
+                    <th class="px-4 py-3 font-semibold">الكاشير</th>
+                    <th class="px-4 py-3 font-semibold">القيمة</th>
+                    <th class="px-4 py-3 font-semibold">السبب</th>
+                    <th class="px-4 py-3 font-semibold">السبب موضح</th>
+                    <th class="px-4 py-3 font-semibold">مرفق</th>
+                    <th class="px-4 py-3 font-semibold">الأصناف</th>
+                    {% if has_perm('returns.edit') or has_perm('returns.delete') %}<th class="px-4 py-3 font-semibold">إجراءات</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for e in entries %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-3 font-semibold whitespace-nowrap">{{ e.return_date.isoformat() }}</td>
+                    <td class="px-4 py-3">{{ e.name_display or 'غير محدد' }}</td>
+                    <td class="px-4 py-3 font-semibold text-red-600 dark:text-red-400">{{ e.value|money(currency) }}</td>
+                    <td class="px-4 py-3 max-w-[220px] truncate">{{ e.reason or '—' }}</td>
+                    <td class="px-4 py-3">{% if e.reason_clarified %}{{ badge('موضح', 'green') }}{% else %}{{ badge('غير موضح', 'red') }}{% endif %}</td>
+                    <td class="px-4 py-3">{% if e.attachment_provided %}{{ badge('مرفق', 'green') }}{% else %}{{ badge('غير مرفق', 'red') }}{% endif %}</td>
+                    <td class="px-4 py-3 max-w-[220px] truncate text-xs text-slate-500 dark:text-slate-400">
+                        {% for it in e.items %}{{ it.name }}×{{ it.qty }}{% if not loop.last %}، {% endif %}{% endfor %}
+                    </td>
+                    {% if has_perm('returns.edit') or has_perm('returns.delete') %}
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            {% if has_perm('returns.edit') %}
+                            <a href="/returns/{{ e.id }}/edit" class="rounded-lg bg-slate-100 dark:bg-navy-700 hover:bg-slate-200 dark:hover:bg-navy-600 px-3 py-1.5 text-xs font-semibold">تعديل</a>
+                            {% endif %}
+                            {% if has_perm('returns.delete') %}
+                            <form method="post" action="/returns/{{ e.id }}/delete" onsubmit="return confirm('حذف هذا المرتجع؟')">
+                                <button class="rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-300 hover:bg-red-100 px-3 py-1.5 text-xs font-semibold">حذف</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% else %}
+                <tr><td colspan="8">{{ empty_state('لا توجد مرتجعات', 'اضغط على زر تسجيل مرتجع لإضافة أول حالة') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

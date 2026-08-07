@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, badge, empty_state %}
+{% block title %}تحليل استهلاك المخزون{% endblock %}
+{% block page_title %}تحليل استهلاك المخزون{% endblock %}
+{% block content %}
+
+{{ pagetitle('تحليل استهلاك المخزون', 'مقارنة الاستهلاك الفعلي من الجرد بالاستهلاك المتوقع من الوصفات ومبيعات الفترة، مع توصيات التسوية') }}
+
+{% if empty %}
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm">
+    {{ empty_state('لا توجد فترات جرد بعد', 'أنشئ فترة جرد من صفحة المخزون أولاً') }}
+</div>
+{% else %}
+
+<!-- الفلاتر -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4 mb-6">
+    <form method="get" action="/inventory/consumption" class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">فترة الجرد</label>
+            <select name="stock_id" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                {% for s in stocks %}
+                <option value="{{ s.id }}" {% if stock and stock.id == s.id %}selected{% endif %}>{{ s.name }} ({{ s.start_date.isoformat() }} ← {{ s.end_date.isoformat() }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">مبيعات فترة (للوصفات)</label>
+            <select name="sales_period_id" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                {% for p in sales_periods %}
+                <option value="{{ p.id }}" {% if sales_period and sales_period.id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-5 py-2 text-sm">تحليل</button>
+        {% if has_perm('inventory.export') %}
+        <div class="ms-auto flex gap-2">
+            <a href="/inventory/consumption/export?fmt=xlsx&stock_id={{ stock.id }}&sales_period_id={{ sales_period.id if sales_period else '' }}" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">تصدير إكسل</a>
+            <a href="/inventory/consumption/export?fmt=pdf&stock_id={{ stock.id }}&sales_period_id={{ sales_period.id if sales_period else '' }}" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">تصدير PDF</a>
+        </div>
+        {% endif %}
+    </form>
+</div>
+
+<!-- الإجماليات -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    {{ stat_card('قيمة الاستهلاك الفعلي', actual_cost|money(currency)) }}
+    {{ stat_card('قيمة المتوقع من الوصفات', expected_cost|money(currency)) }}
+    {{ stat_card('قيمة الفرق', diff_value|money(currency), 'موجب = إهدار/هدر محتمل') }}
+    {{ stat_card('أصناف خارج الحدود', flags|length, 'من أصل ' ~ rows|length) }}
+</div>
+
+<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+    المبيعات المطابقة للوصفات في الفترة المختارة: {{ matched_products }} منتج
+    {% if not sales_period %} — لم تُحدد فترة مبيعات.{% endif %}
+</p>
+
+<!-- الجدول -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">الصنف</th>
+                    <th class="px-4 py-3 font-semibold">الاستهلاك الفعلي</th>
+                    <th class="px-4 py-3 font-semibold">المتوقع من الوصفات</th>
+                    <th class="px-4 py-3 font-semibold">الفرق</th>
+                    <th class="px-4 py-3 font-semibold">الانحراف</th>
+                    <th class="px-4 py-3 font-semibold">التوصية</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for r in rows %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30 {% if r.status == 'high' %}bg-red-50/40 dark:bg-red-900/10{% elif r.status == 'low' %}bg-orange-50/40 dark:bg-orange-900/10{% endif %}">
+                    <td class="px-4 py-3 font-semibold">{{ r.name }} <span class="text-xs text-slate-400">{{ r.unit }}</span></td>
+                    <td class="px-4 py-3">{{ r.actual|fmt(3) }}</td>
+                    <td class="px-4 py-3">{{ r.expected|fmt(3) }}</td>
+                    <td class="px-4 py-3 font-semibold {% if r.diff > 0 %}text-red-600 dark:text-red-400{% elif r.diff < 0 %}text-orange-600 dark:text-orange-400{% endif %}">{{ r.diff|fmt(3) }}</td>
+                    <td class="px-4 py-3">
+                        {% if r.variance_pct is not none %}
+                            {% if r.status == 'high' %}{{ badge('+' ~ r.variance_pct|round(1) ~ '%', 'red') }}
+                            {% elif r.status == 'low' %}{{ badge(r.variance_pct|round(1) ~ '%', 'navy') }}
+                            {% else %}{{ badge(r.variance_pct|round(1) ~ '%', 'green') }}{% endif %}
+                        {% else %}<span class="text-slate-400">—</span>{% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 max-w-[260px]">{{ r.recommendation }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6">{{ empty_state('لا توجد أصناف في فترة الجرد') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endif %}
+
+{% endblock %}

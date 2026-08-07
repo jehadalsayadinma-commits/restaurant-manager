@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>تسجيل الدخول</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { colors: {
+                navy: {50:'#eef2fb',100:'#d9e2f5',200:'#b3c4e8',300:'#86a1d6',400:'#587ac0',500:'#3a5ba8',600:'#2c437e',700:'#23345f',800:'#1a2745',900:'#131c33',950:'#0b1020'},
+                brand: {50:'#fff7ed',100:'#ffedd5',200:'#fed7aa',300:'#fdba74',400:'#fb923c',500:'#f97316',600:'#ea580c',700:'#c2410c'}
+            } } }
+        }
+    </script>
+</head>
+<body class="min-h-screen bg-navy-900 flex items-center justify-center p-4 relative overflow-hidden">
+    <!-- زخارف خلفية -->
+    <div class="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-brand-500/20 blur-3xl"></div>
+    <div class="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-brand-600/10 blur-3xl"></div>
+
+    <div class="w-full max-w-md relative">
+        <div class="bg-white rounded-3xl shadow-2xl overflow-hidden">
+            <!-- رأس البطاقة -->
+            <div class="bg-navy-800 px-8 pt-8 pb-6 text-center">
+                <div class="mx-auto w-20 h-20 rounded-2xl bg-white/10 flex items-center justify-center mb-4">
+                    <span class="text-brand-400 font-black text-3xl">{{ 'م' }}</span>
+                </div>
+                <h1 class="text-2xl font-bold text-white">نظام إدارة المطاعم</h1>
+                <p class="text-slate-400 text-sm mt-1">سجّل دخولك للمتابعة</p>
+            </div>
+
+            <form method="post" action="/login" class="p-8 space-y-5">
+                {% if error %}
+                <div class="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">
+                    {{ error }}
+                </div>
+                {% endif %}
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">اسم المستخدم</label>
+                    <input type="text" name="username" required autofocus
+                           class="w-full rounded-xl border border-slate-300 px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-400" 
+                           placeholder="مثال: admin">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">كلمة المرور</label>
+                    <input type="password" name="password" required
+                           class="w-full rounded-xl border border-slate-300 px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-400"
+                           placeholder="••••••••">
+                </div>
+                <button type="submit"
+                        class="w-full rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold py-3 transition-colors shadow-lg shadow-brand-500/25">
+                    تسجيل الدخول
+                </button>
+            </form>
+        </div>
+
+        {% if user_count == 0 %}
+        <div class="mt-4 bg-brand-500/15 border border-brand-500/40 text-brand-200 rounded-xl px-4 py-3 text-sm text-center">
+            أول تشغيل! استخدم: <b>admin</b> وكلمة المرور <b>admin123</b>
+        </div>
+        {% endif %}
+        <p class="text-center text-slate-500 text-xs mt-6">© نظام إدارة المطاعم المتكامل</p>
+    </div>
+</body>
+</html>

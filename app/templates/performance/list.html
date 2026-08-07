@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, empty_state, badge %}
+{% block title %}تقرير الأداء الشامل{% endblock %}
+{% block page_title %}تقرير الأداء الشامل{% endblock %}
+{% block content %}
+
+{{ pagetitle('الفترات', 'أنشئ فترة لكل شهر/ربع/نصف سنة، وأدخل المؤشرات والمصروفات والمبيعات، ثم قارنها مع بعضها') }}
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    {{ stat_card('عدد الفترات', total_periods) }}
+    {{ stat_card('إجمالي مبيعات الفترات', (periods|sum(attribute='_total_sales'))|money(currency)) }}
+    {{ stat_card('إجمالي المصروفات', (periods|sum(attribute='_total_expenses'))|money(currency)) }}
+    {{ stat_card('صافي الربح التقريبي', ((periods|sum(attribute='_total_sales')) - (periods|sum(attribute='_total_expenses')))|money(currency)) }}
+</div>
+
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden mb-6">
+    <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 flex items-center justify-between">
+        <h2 class="font-bold text-navy-800 dark:text-white">قائمة الفترات</h2>
+        <div class="flex gap-2">
+            {% if has_perm('performance.import') %}
+            <a href="/performance/import" class="rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">استيراد ملف</a>
+            {% endif %}
+            {% if has_perm('performance.compare') %}
+            <a href="/performance/compare" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-4 py-2 text-sm">مقارنة الفترات</a>
+            {% endif %}
+            {% if has_perm('performance.edit') %}
+            <a href="/performance/new" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2 text-sm">+ فترة جديدة</a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="overflow-x-auto">
+        {% if periods %}
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">الفترة</th>
+                    <th class="px-4 py-3 font-semibold">المدة</th>
+                    <th class="px-4 py-3 font-semibold">المؤشرات</th>
+                    <th class="px-4 py-3 font-semibold">مبيعات المنتجات</th>
+                    <th class="px-4 py-3 font-semibold">المصروفات</th>
+                    <th class="px-4 py-3 font-semibold">الصافي التقريبي</th>
+                    <th class="px-4 py-3 font-semibold">إجراءات</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for p in periods %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-3">
+                        <a href="/performance/{{ p.id }}" class="font-semibold text-navy-700 dark:text-navy-100 hover:text-brand-600">{{ p.name }}</a>
+                        {% if p.notes %}<p class="text-xs text-slate-400 truncate max-w-xs">{{ p.notes }}</p>{% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{{ p.start_date }} ← {{ p.end_date }}</td>
+                    <td class="px-4 py-3">{{ p._kpi_count }}</td>
+                    <td class="px-4 py-3">{{ p._total_sales|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ p._total_expenses|money(currency) }}</td>
+                    <td class="px-4 py-3 {% if p._total_sales - p._total_expenses < 0 %}text-red-600 dark:text-red-400{% else %}text-green-600 dark:text-green-400{% endif %} font-semibold">{{ (p._total_sales - p._total_expenses)|money(currency) }}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            <a href="/performance/{{ p.id }}" class="text-brand-600 dark:text-brand-400 hover:underline text-xs font-semibold">عرض</a>
+                            {% if has_perm('performance.edit') %}
+                            <a href="/performance/{{ p.id }}/edit" class="text-navy-600 dark:text-navy-300 hover:underline text-xs font-semibold">تعديل</a>
+                            {% endif %}
+                            {% if has_perm('performance.export') %}
+                            <a href="/performance/{{ p.id }}/export?fmt=xlsx" class="text-slate-500 hover:underline text-xs font-semibold">إكسل</a>
+                            <a href="/performance/{{ p.id }}/export?fmt=pdf" class="text-slate-500 hover:underline text-xs font-semibold">PDF</a>
+                            {% endif %}
+                            {% if has_perm('performance.delete') %}
+                            <form method="post" action="/performance/{{ p.id }}/delete" class="inline" onsubmit="return confirm('حذف الفترة وجميع بياناتها؟')">
+                                <button class="text-red-600 dark:text-red-400 hover:underline text-xs font-semibold">حذف</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="p-4">{{ empty_state('لا توجد فترات بعد', 'ابدأ بإنشاء فترة جديدة مثل "يناير 2026" ثم أضف مؤشراتها') }}</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5">
+    <h3 class="font-bold text-navy-800 dark:text-white mb-3">كيف يعمل تقرير الأداء؟</h3>
+    <ul class="text-sm text-slate-600 dark:text-slate-300 space-y-2 list-disc list-inside">
+        <li>أنشئ <b>فترة</b> (مثلاً: شهر يناير، ربع الأول، النصف الأول).</li>
+        <li>أدخل <b>المؤشرات</b> (المبيعات، التكلفة، الأرباح...) — يمكنك إضافة أي مؤشر جديد بمرونة.</li>
+        <li>سجّل <b>المصروفات</b> بفئاتها ليُحلّل النظام التكرار والنسب تلقائياً.</li>
+        <li>أدخل <b>مبيعات المنتجات</b> لمعرفة الأكثر والأقل مبيعاً.</li>
+        <li>استخدم <b>مقارنة الفترات</b> للمقارنة شهر بشهر أو ربع بربع أو سنة بسنة.</li>
+        <li>استورد البيانات من ملفات <b>إكسل / CSV / PDF</b> بمرونة تامة في تعيين الأعمدة.</li>
+    </ul>
+</div>
+
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, badge, empty_state %}
+{% block title %}المستخدمون{% endblock %}
+{% block page_title %}المستخدمون والصلاحيات{% endblock %}
+{% block content %}
+
+{{ pagetitle('إدارة المستخدمين', 'أضف مستخدمين وحدد صلاحياتهم عبر الأدوار') }}
+
+<div class="flex justify-end mb-4">
+    <a href="/users/roles" class="inline-flex items-center gap-2 rounded-xl bg-navy-800 dark:bg-navy-700 text-white px-4 py-2.5 text-sm font-semibold hover:bg-navy-700 dark:hover:bg-navy-600">
+        إدارة الأدوار والصلاحيات
+    </a>
+</div>
+
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-slate-50 dark:bg-navy-900/50 text-slate-500 dark:text-slate-400 text-right">
+                    <th class="px-4 py-3 font-semibold">المستخدم</th>
+                    <th class="px-4 py-3 font-semibold">الدور</th>
+                    <th class="px-4 py-3 font-semibold">الحالة</th>
+                    <th class="px-4 py-3 font-semibold">تاريخ الإنشاء</th>
+                    <th class="px-4 py-3 font-semibold">إجراءات</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for u in users %}
+                <tr>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-300 flex items-center justify-center font-bold text-sm">
+                                {{ (u.full_name or u.username)[:1] }}
+                            </div>
+                            <div>
+                                <p class="font-semibold">{{ u.full_name or u.username }}</p>
+                                <p class="text-xs text-slate-400">{{ u.username }}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3">
+                        <form method="post" action="/users/{{ u.id }}/update" class="flex items-center gap-2">
+                            <input type="hidden" name="full_name" value="{{ u.full_name }}">
+                            <input type="hidden" name="is_active" value="{{ '1' if u.is_active else '0' }}">
+                            <select name="role_id" onchange="this.form.submit()"
+                                    class="rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 text-sm px-2 py-1.5">
+                                {% for r in roles %}
+                                <option value="{{ r.id }}" {% if u.role and u.role.id == r.id %}selected{% endif %}>{{ r.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                    </td>
+                    <td class="px-4 py-3">
+                        <form method="post" action="/users/{{ u.id }}/update" class="inline">
+                            <input type="hidden" name="full_name" value="{{ u.full_name }}">
+                            <input type="hidden" name="role_id" value="{{ u.role.id if u.role else 0 }}">
+                            <input type="hidden" name="is_active" value="{{ '0' if u.is_active else '1' }}">
+                            <button type="submit">
+                                {% if u.is_active %}{{ badge('نشط', 'green') }}{% else %}{{ badge('موقوف', 'red') }}{% endif %}
+                            </button>
+                        </form>
+                    </td>
+                    <td class="px-4 py-3 text-slate-500 dark:text-slate-400">{{ u.created_at.strftime('%Y-%m-%d') }}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            <form method="post" action="/users/{{ u.id }}/password" class="inline-flex">
+                                <input type="password" name="password" placeholder="كلمة مرور جديدة"
+                                       class="rounded-lg border border-slate-300 dark:border-navy-600 dark:bg-navy-700 text-sm px-2 py-1.5 w-32"
+                                       onfocus="this.placeholder='';" onblur="this.placeholder='كلمة مرور جديدة';">
+                                <button type="submit" class="rounded-lg bg-slate-100 dark:bg-navy-700 hover:bg-slate-200 dark:hover:bg-navy-600 px-3 py-1.5 text-xs font-semibold ms-1">تعيين</button>
+                            </form>
+                            {% if u.id != user.id %}
+                            <form method="post" action="/users/{{ u.id }}/delete" onsubmit="return confirm('حذف هذا المستخدم؟')">
+                                <button type="submit" class="rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-300 hover:bg-red-100 px-3 py-1.5 text-xs font-semibold">حذف</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5">{{ empty_state('لا يوجد مستخدمون') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- إضافة مستخدم جديد -->
+<div class="mt-8 rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-6">
+    <h3 class="font-bold text-navy-800 dark:text-white mb-4">إضافة مستخدم جديد</h3>
+    <form method="post" action="/users/create" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">اسم المستخدم *</label>
+            <input type="text" name="username" required class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">الاسم الكامل</label>
+            <input type="text" name="full_name" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">كلمة المرور *</label>
+            <input type="password" name="password" required class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">الدور</label>
+            <select name="role_id" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+                {% for r in roles %}
+                <option value="{{ r.id }}">{{ r.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="md:col-span-2 lg:col-span-4">
+            <button type="submit" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold px-6 py-2.5 text-sm transition-colors">
+                إضافة المستخدم
+            </button>
+        </div>
+    </form>
+</div>
+
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, empty_state %}
+{% block title %}التوصيل والمندوبين{% endblock %}
+{% block page_title %}التوصيل والمندوبين{% endblock %}
+{% block content %}
+
+{{ pagetitle('نظرة عامة على التوصيل', 'الطلبات الخارجية والمندوبين وشركات التوصيل والتسويات') }}
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    {{ stat_card('مندوبون نشطون', stats.couriers) }}
+    {{ stat_card('شركات توصيل', stats.companies) }}
+    {{ stat_card('طلبات اليوم', stats.today_orders) }}
+    {{ stat_card('صافي التوصيل اليوم', stats.today_net|money(currency)) }}
+</div>
+
+<div class="flex gap-2 mb-6 flex-wrap">
+    <a href="/delivery/orders" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2 text-sm">طلبات التوصيل</a>
+    {% if has_perm('delivery.edit') %}<a href="/delivery/orders/new" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2 text-sm">+ طلب جديد</a>{% endif %}
+    <a href="/delivery/couriers" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-4 py-2 text-sm">المندوبون والشركات</a>
+    <a href="/delivery/settlements" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-4 py-2 text-sm">التسويات اليومية</a>
+    <a href="/delivery/report" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-4 py-2 text-sm">التقرير</a>
+</div>
+
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 flex items-center justify-between">
+        <h3 class="font-bold text-navy-800 dark:text-white">أحدث طلبات التوصيل</h3>
+        <a href="/delivery/orders" class="text-brand-600 dark:text-brand-400 text-xs font-semibold">عرض الكل</a>
+    </div>
+    {% if order_rows %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-2 font-semibold">التاريخ</th>
+                    <th class="px-4 py-2 font-semibold">رقم الطلب</th>
+                    <th class="px-4 py-2 font-semibold">المندوب</th>
+                    <th class="px-4 py-2 font-semibold">الشركة</th>
+                    <th class="px-4 py-2 font-semibold">قيمة الطلب</th>
+                    <th class="px-4 py-2 font-semibold">الصافي</th>
+                    <th class="px-4 py-2 font-semibold">الحالة</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for r in order_rows %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-2 whitespace-nowrap">{{ r.order.order_date }}</td>
+                    <td class="px-4 py-2 font-semibold text-navy-700 dark:text-navy-100">{{ r.order.order_number or '—' }}</td>
+                    <td class="px-4 py-2">{{ r.courier.name if r.courier else '—' }}</td>
+                    <td class="px-4 py-2">{{ r.company.name if r.company else '—' }}</td>
+                    <td class="px-4 py-2">{{ r.order.items_total|money(currency) }}</td>
+                    <td class="px-4 py-2 font-semibold {% if r.net >= 0 %}text-green-600 dark:text-green-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ r.net|money(currency) }}</td>
+                    <td class="px-4 py-2">
+                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {% if r.order.status == 'مرتجع' %}bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300{% elif r.order.status == 'ملغي' %}bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300{% else %}bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300{% endif %}">{{ r.order.status }}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="p-4">{{ empty_state('لا توجد طلبات توصيل', 'أضف أول طلب من صفحة طلبات التوصيل') }}</div>
+    {% endif %}
+</div>
+
+{% endblock %}

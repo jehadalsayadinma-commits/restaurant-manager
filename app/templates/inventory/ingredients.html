@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, empty_state %}
+{% block title %}المكونات الخام{% endblock %}
+{% block page_title %}المكونات الخام{% endblock %}
+{% block content %}
+
+{{ pagetitle('إدارة المكونات الخام', 'الأصناف المخزنية: الاسم، الوحدة، وتكلفة الوحدة — تُستخدم في وصفات المنتجات وفترات الجرد') }}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-navy-700 font-bold text-navy-800 dark:text-white">المكونات</div>
+        {% if ingredients %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                        <th class="px-4 py-3 font-semibold">الاسم</th>
+                        <th class="px-4 py-3 font-semibold">الوحدة</th>
+                        <th class="px-4 py-3 font-semibold">التصنيف</th>
+                        <th class="px-4 py-3 font-semibold">تكلفة الوحدة</th>
+                        <th class="px-4 py-3 font-semibold">الحالة</th>
+                        <th class="px-4 py-3 font-semibold"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                    {% for ing in ingredients %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                        <td class="px-4 py-3 font-semibold text-navy-700 dark:text-navy-100">{{ ing.name }}</td>
+                        <td class="px-4 py-3">{{ ing.unit or '—' }}</td>
+                        <td class="px-4 py-3">{{ ing.category or '—' }}</td>
+                        <td class="px-4 py-3">{{ ing.cost_per_unit|money(currency) if currency else ing.cost_per_unit|fmt }}</td>
+                        <td class="px-4 py-3">{{ 'مفعّل' if ing.is_active else 'معطّل' }}</td>
+                        <td class="px-4 py-3">
+                            <div class="flex gap-2 items-center">
+                                <button type="button"
+                                        onclick="fillIngredient({{ ing.id }}, '{{ ing.name.replace("'", "\\'") }}', '{{ ing.unit.replace("'", "\\'") }}', {{ ing.cost_per_unit }}, '{{ ing.category.replace("'", "\\'") }}')"
+                                        class="text-brand-600 dark:text-brand-400 text-xs font-semibold">تعديل</button>
+                                <form method="post" action="/inventory/ingredients/{{ ing.id }}/delete" onsubmit="return confirm('حذف هذا المكون؟')">
+                                    <button class="text-red-600 dark:text-red-400 text-xs font-semibold">حذف</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4">{{ empty_state('لا توجد مكونات', 'أضف مكوناتك من النموذج المجاور') }}</div>
+        {% endif %}
+    </div>
+
+    <div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-5 h-fit">
+        <h3 class="font-bold text-navy-800 dark:text-white mb-3" id="form-title">إضافة مكون</h3>
+        <form method="post" action="/inventory/ingredients/save" class="space-y-3">
+            <input type="hidden" name="ingredient_id" id="f-id" value="0">
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الاسم *</label>
+                <input type="text" name="name" id="f-name" required class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm" placeholder="مثال: دقيق">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الوحدة</label>
+                <input type="text" name="unit" id="f-unit" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm" placeholder="كجم / لتر / قطعة">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">تكلفة الوحدة</label>
+                <input type="text" name="cost_per_unit" id="f-cost" value="0" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm text-left" dir="ltr">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">التصنيف</label>
+                <input type="text" name="category" id="f-category" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm" placeholder="خامات / لحوم / مشروبات">
+            </div>
+            <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                <input type="checkbox" name="is_active" value="1" checked class="rounded border-slate-300"> مفعّل
+            </label>
+            <div class="flex gap-2">
+                <button type="submit" class="flex-1 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-4 py-2.5 text-sm">حفظ</button>
+                <button type="button" onclick="resetForm()" class="rounded-xl border border-slate-300 dark:border-navy-600 text-slate-500 dark:text-slate-400 font-semibold px-4 py-2.5 text-sm">جديد</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function fillIngredient(id, name, unit, cost, category) {
+    document.getElementById('f-id').value = id;
+    document.getElementById('f-name').value = name;
+    document.getElementById('f-unit').value = unit;
+    document.getElementById('f-cost').value = cost;
+    document.getElementById('f-category').value = category;
+    document.getElementById('form-title').textContent = 'تعديل مكون';
+}
+function resetForm() {
+    document.getElementById('f-id').value = 0;
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-unit').value = '';
+    document.getElementById('f-cost').value = '0';
+    document.getElementById('f-category').value = '';
+    document.getElementById('form-title').textContent = 'إضافة مكون';
+}
+</script>
+{% endblock %}

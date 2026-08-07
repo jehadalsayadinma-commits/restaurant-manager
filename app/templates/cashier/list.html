@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle, stat_card, badge, empty_state %}
+{% block title %}الكاشير اليومي{% endblock %}
+{% block page_title %}الكاشير اليومي{% endblock %}
+{% block content %}
+
+{{ pagetitle('سجلات الكاشير اليومية', 'إدخال مبيعات ومرتجعات كل كاشير لكل يوم، مع مراقبة العجز والزيادة') }}
+
+<!-- بطاقات الإجماليات -->
+<div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-6">
+    {{ stat_card('عدد السجلات', totals.entries) }}
+    {{ stat_card('كاش', totals.cash|money(currency)) }}
+    {{ stat_card('شبكة', totals.network|money(currency)) }}
+    {{ stat_card('كيتا', totals.keta|money(currency)) }}
+    {{ stat_card('مبيعات النظام', totals.system|money(currency)) }}
+    {{ stat_card('المرتجعات', totals.returns|money(currency), 'العجز/الزيادة: ' ~ totals.shortage|money(currency)) }}
+</div>
+
+<!-- الفلاتر -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-4 mb-6">
+    <form method="get" action="/cashier" class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">من تاريخ</label>
+            <input type="date" name="from_date" value="{{ filters.from }}"
+                   class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">إلى تاريخ</label>
+            <input type="date" name="to_date" value="{{ filters.to }}"
+                   class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الكاشير</label>
+            <select name="cashier_id" class="rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2 text-sm">
+                <option value="0">كل الكاشيرات</option>
+                {% for c in cashiers %}
+                <option value="{{ c.id }}" {% if filters.cashier_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-5 py-2 text-sm">عرض</button>
+        <div class="flex gap-2 ms-auto">
+            {% if has_perm('cashier.export') %}
+            <a href="/cashier/export?fmt=xlsx&from_date={{ filters.from }}&to_date={{ filters.to }}&cashier_id={{ filters.cashier_id }}"
+               class="inline-flex items-center gap-2 rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">
+                تصدير إكسل
+            </a>
+            <a href="/cashier/export?fmt=pdf&from_date={{ filters.from }}&to_date={{ filters.to }}&cashier_id={{ filters.cashier_id }}"
+               class="inline-flex items-center gap-2 rounded-xl border border-navy-300 dark:border-navy-600 text-navy-700 dark:text-navy-200 font-semibold px-4 py-2 text-sm hover:bg-navy-50 dark:hover:bg-navy-700">
+                تصدير PDF
+            </a>
+            {% endif %}
+            {% if has_perm('cashier.reports') %}
+            <a href="/cashier/report?from_date={{ filters.from }}&to_date={{ filters.to }}&cashier_id={{ filters.cashier_id }}"
+               class="inline-flex items-center gap-2 rounded-xl bg-navy-800 dark:bg-navy-600 hover:bg-navy-700 text-white font-semibold px-4 py-2 text-sm">
+                التقرير التحليلي
+            </a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="flex justify-between items-center mb-4">
+    <a href="/cashier/cashiers" class="text-sm font-semibold text-brand-600 dark:text-brand-400 hover:underline">
+        إدارة أسماء الكاشيرات
+    </a>
+    {% if has_perm('cashier.edit') %}
+    <a href="/cashier/new" class="inline-flex items-center gap-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold px-5 py-2.5 text-sm shadow-lg shadow-brand-500/25">
+        + إدخال جديد
+    </a>
+    {% endif %}
+</div>
+
+<!-- الجدول -->
+<div class="rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="bg-navy-800 dark:bg-navy-900 text-white text-right">
+                    <th class="px-4 py-3 font-semibold">التاريخ</th>
+                    <th class="px-4 py-3 font-semibold">الكاشير</th>
+                    <th class="px-4 py-3 font-semibold">كاش</th>
+                    <th class="px-4 py-3 font-semibold">شبكة</th>
+                    <th class="px-4 py-3 font-semibold">كيتا</th>
+                    <th class="px-4 py-3 font-semibold">مبيعات النظام</th>
+                    <th class="px-4 py-3 font-semibold">مرتجعات</th>
+                    <th class="px-4 py-3 font-semibold">العجز/الزيادة</th>
+                    <th class="px-4 py-3 font-semibold">إجراءات</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-navy-700">
+                {% for d in days %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-navy-700/30">
+                    <td class="px-4 py-3 font-semibold whitespace-nowrap">{{ d.day.isoformat() }}</td>
+                    <td class="px-4 py-3">{{ d.name_display }}</td>
+                    <td class="px-4 py-3">{{ d.cash|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ d.network|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ d.keta|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ d.system_sales|money(currency) }}</td>
+                    <td class="px-4 py-3">{{ d.returns|money(currency) }}</td>
+                    <td class="px-4 py-3">
+                        {% if d.shortage_excess < 0 %}{{ badge('عجز ' ~ d.shortage_excess|money(currency), 'red') }}
+                        {% elif d.shortage_excess > 0 %}{{ badge('زيادة ' ~ d.shortage_excess|money(currency), 'green') }}
+                        {% else %}<span class="text-slate-400">—</span>{% endif %}
+                    </td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            {% if has_perm('cashier.edit') %}
+                            <a href="/cashier/{{ d.id }}/edit" class="rounded-lg bg-slate-100 dark:bg-navy-700 hover:bg-slate-200 dark:hover:bg-navy-600 px-3 py-1.5 text-xs font-semibold">تعديل</a>
+                            {% endif %}
+                            {% if has_perm('cashier.delete') %}
+                            <form method="post" action="/cashier/{{ d.id }}/delete" onsubmit="return confirm('حذف هذا السجل؟')">
+                                <button class="rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-300 hover:bg-red-100 px-3 py-1.5 text-xs font-semibold">حذف</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9">{{ empty_state('لا توجد سجلات في هذه الفترة', 'اضغط على زر الإدخال الجديد لإضافة أول سجل') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

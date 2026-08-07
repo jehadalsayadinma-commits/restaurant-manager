@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle %}
+{% block title %}{{ 'تعديل فترة' if period else 'فترة جديدة' }}{% endblock %}
+{% block page_title %}{{ 'تعديل فترة' if period else 'فترة جديدة' }}{% endblock %}
+{% block content %}
+
+{{ pagetitle(('تعديل فترة' if period else 'إنشاء فترة جديدة'), 'حدد اسم الفترة ومدتها الزمنية') }}
+
+<div class="max-w-2xl rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-6">
+    <form method="post" action="/performance/save">
+        {% if period %}<input type="hidden" name="period_id" value="{{ period.id }}">{% endif %}
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-1">اسم الفترة *</label>
+                <input type="text" name="name" required value="{{ period.name if period else '' }}" placeholder="مثال: يناير 2026" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-4 py-2.5 text-sm">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-1">بداية الفترة *</label>
+                    <input type="date" name="start_date" required value="{{ period.start_date if period else today }}" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-4 py-2.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-1">نهاية الفترة *</label>
+                    <input type="date" name="end_date" required value="{{ period.end_date if period else today }}" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-4 py-2.5 text-sm">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-navy-800 dark:text-white mb-1">ملاحظات</label>
+                <textarea name="notes" rows="3" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-4 py-2.5 text-sm" placeholder="أي ملاحظات عن الفترة...">{{ period.notes if period else '' }}</textarea>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="submit" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold px-6 py-2.5 text-sm">{{ 'حفظ التعديلات' if period else 'إنشاء الفترة' }}</button>
+                <a href="{{ '/performance/' ~ period.id if period else '/performance' }}" class="rounded-xl border border-slate-300 dark:border-navy-600 text-slate-600 dark:text-slate-300 font-semibold px-6 py-2.5 text-sm">إلغاء</a>
+            </div>
+        </div>
+    </form>
+</div>
+
+{% endblock %}

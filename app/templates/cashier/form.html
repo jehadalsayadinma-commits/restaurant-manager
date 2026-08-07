@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "macros.html" import pagetitle %}
+{% block title %}{{ 'تعديل سجل' if day else 'إدخال جديد' }}{% endblock %}
+{% block page_title %}{{ 'تعديل سجل الكاشير' if day else 'إدخال سجل كاشير جديد' }}{% endblock %}
+{% block content %}
+
+{{ pagetitle('بيانات اليوم', 'أدخل المبالغ بالعملة: ' ~ currency) }}
+
+<div class="max-w-4xl rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-navy-700 shadow-sm p-6">
+    <form method="post" action="/cashier/save" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+        <input type="hidden" name="day_id" value="{{ day.id if day else 0 }}">
+
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">التاريخ *</label>
+            <input type="date" name="day" required value="{{ day.day.isoformat() if day else today }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">الكاشير</label>
+            <select name="cashier_id" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+                <option value="0">— اختر أو اكتب اسماً حراً —</option>
+                {% for c in cashiers %}
+                <option value="{{ c.id }}" {% if day and day.cashier_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div>
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">اسم كاشير (إن لم يختر)</label>
+            <input type="text" name="cashier_name" value="{{ day.cashier_name if day and not day.cashier else '' }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div class="rounded-xl bg-slate-50 dark:bg-navy-900/40 border border-slate-200 dark:border-navy-600 p-3">
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">مبيعات كاش (نقدي)</label>
+            <input type="number" step="0.01" name="cash" value="{{ '%.2f'|format(day.cash) if day else '0' }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div class="rounded-xl bg-slate-50 dark:bg-navy-900/40 border border-slate-200 dark:border-navy-600 p-3">
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">شبكة (بطاقة)</label>
+            <input type="number" step="0.01" name="network" value="{{ '%.2f'|format(day.network) if day else '0' }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div class="rounded-xl bg-slate-50 dark:bg-navy-900/40 border border-slate-200 dark:border-navy-600 p-3">
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">كيتا (توصيل)</label>
+            <input type="number" step="0.01" name="keta" value="{{ '%.2f'|format(day.keta) if day else '0' }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div class="rounded-xl bg-slate-50 dark:bg-navy-900/40 border border-slate-200 dark:border-navy-600 p-3">
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">مبيعات النظام</label>
+            <input type="number" step="0.01" name="system_sales" value="{{ '%.2f'|format(day.system_sales) if day else '0' }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div class="rounded-xl bg-slate-50 dark:bg-navy-900/40 border border-slate-200 dark:border-navy-600 p-3">
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">المرتجعات</label>
+            <input type="number" step="0.01" name="returns" value="{{ '%.2f'|format(day.returns) if day else '0' }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+        </div>
+
+        <div class="rounded-xl bg-slate-50 dark:bg-navy-900/40 border border-slate-200 dark:border-navy-600 p-3">
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">العجز / الزيادة (سالب عجز)</label>
+            <input type="number" step="0.01" name="shortage_excess" value="{{ '%.2f'|format(day.shortage_excess) if day else '0' }}"
+                   class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">
+            <p class="text-xs text-slate-400 mt-1">قيمة سالبة = عجز، موجبة = زيادة</p>
+        </div>
+
+        <div class="md:col-span-2 lg:col-span-3">
+            <label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1.5">ملاحظات</label>
+            <textarea name="notes" rows="3" class="w-full rounded-xl border border-slate-300 dark:border-navy-600 dark:bg-navy-700 px-3 py-2.5 text-sm">{{ day.notes if day else '' }}</textarea>
+        </div>
+
+        <div class="md:col-span-2 lg:col-span-3 flex gap-3">
+            <button type="submit" class="rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold px-6 py-2.5 text-sm shadow-lg shadow-brand-500/25">
+                {{ 'حفظ التعديلات' if day else 'حفظ السجل' }}
+            </button>
+            <a href="/cashier" class="rounded-xl bg-slate-100 dark:bg-navy-700 hover:bg-slate-200 dark:hover:bg-navy-600 text-slate-600 dark:text-slate-200 font-semibold px-6 py-2.5 text-sm">
+                إلغاء
+            </a>
+        </div>
+    </form>
+</div>
+
+{% endblock %}
